@@ -418,8 +418,8 @@ def test_heldout_block(smoke_card):
     block = heldout_block(smoke_card)
     assert block.startswith("3,000 positions between plies 12 and 30")
     assert "training set and the oracle: pass." in block
-    assert "| `impossible` | every 300th (10) |" in block
-    assert "| `medium` | every 30th (100) |" in block
+    assert "| `impossible` | every 300th (n = 10) |" in block
+    assert "| `medium` | every 30th (n = 100) |" in block
     assert "`impossible`: add `--oracle-stride 300`" in block
     card = copy.deepcopy(smoke_card)
     card["metrics"]["heldout.medium.sample"]["value"]["stride"] = 1
@@ -427,7 +427,11 @@ def test_heldout_block(smoke_card):
     card["metrics"]["heldout.medium.value_preserving"] = rate(3000, 3000)
     block = heldout_block(card)
     assert "| `medium` | all 3,000 |" in block
-    assert "lost the value: `44444444444444`." in block
+    assert "It lost the value in 1 position, at ply 14 (listed in" in block
+    card["metrics"]["heldout.impossible.misses"]["value"] = ["4" * 12, "1234567123456"]
+    assert "in 2 positions, all between plies 12 and 13 (listed" in heldout_block(card)
+    card["metrics"]["heldout.impossible.misses"]["value"] = []
+    assert "It lost the value in no position." in heldout_block(card)
     assert "`medium` kept the value in all 3,000 positions" in block
     assert "below 1.0 in 1,000 (one-sided 95%)" in block
     del card["metrics"]["heldout.disjoint"]

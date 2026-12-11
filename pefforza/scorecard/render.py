@@ -133,7 +133,9 @@ def heldout_block(card: dict[str, Any]) -> str:
         stride, total = sample.get("stride"), sample.get("of")
         preserving = metrics.get(f"heldout.{tier}.value_preserving", {})
         positions = (
-            f"all {total:,}" if stride == 1 else f"every {_ordinal(stride)} ({preserving.get('n')})"
+            f"all {total:,}"
+            if stride == 1
+            else f"every {_ordinal(stride)} (n = {preserving.get('n', 0):,})"
         )
         lines.append(
             f"| `{tier}` | {positions} | {cell(f'heldout.{tier}.value_preserving')} | "
@@ -160,9 +162,7 @@ def heldout_block(card: dict[str, Any]) -> str:
             f"{unfinished['value']} of `impossible`'s {sum(decisions.values())} moves came from "
             "the budget fallback; its slowest move took "
             f"{cell('heldout.impossible.latency_max')} and its p99 was "
-            f"{cell('heldout.impossible.latency_p99')}. Positions where it lost the value: "
-            + (", ".join(f"`{m}`" for m in misses) if misses else "none")
-            + ".",
+            f"{cell('heldout.impossible.latency_p99')}. " + _misses_sentence(misses),
         ]
     if bounds:
         lines += ["", *bounds]
@@ -178,6 +178,21 @@ def heldout_block(card: dict[str, Any]) -> str:
         "--difficulty <tier>`" + (f" ({'; '.join(strided)})" if strided else "") + ".",
     ]
     return "\n".join(lines)
+
+
+def _misses_sentence(misses: list[str]) -> str:
+    if not misses:
+        return "It lost the value in no position."
+    plies = sorted(len(m) for m in misses)
+    where = (
+        f"at ply {plies[0]}"
+        if plies[0] == plies[-1]
+        else f"between plies {plies[0]} and {plies[-1]}"
+    )
+    return (
+        f"It lost the value in {len(misses)} position{'s' if len(misses) > 1 else ''}, "
+        f"{'all ' if len(misses) > 1 else ''}{where} (listed in `heldout.impossible.misses`)."
+    )
 
 
 def ground_truth_block(card: dict[str, Any]) -> str:
