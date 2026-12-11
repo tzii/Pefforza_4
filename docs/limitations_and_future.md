@@ -44,9 +44,11 @@ limits, the improvement roadmap, and a glossary of project terms.
 2. **CPU-dependent proofs on game lines too**: past the book a move is
    proven only when the proof fits the 3 s budget. One of the oracle's 546
    game-line positions (`444443333147667773`) needs 4.3 s on a Ryzen 5
-   5600X, so the tier plays the fallback there and loses a won game. GitHub's
-   CI runners proved it in time on one CPU model (Intel Xeon Platinum 8573C)
-   and not on another (AMD EPYC 7763); slower machines can miss more.
+   5600X, so the tier plays the fallback there and loses a won game. On
+   GitHub's CI runners, four runs of the same engine code proved it in time
+   twice and missed it twice, once on the very CPU model (Intel Xeon
+   Platinum 8573C) that had proven it: it sits right at the budget's edge.
+   Slower machines can miss more.
 3. **Fastest win past the book**: the solver past ply 17 is weak (win /
    draw / loss), so it always keeps a won game won but does not always pick
    the quickest win (about 73% exactly optimal there).

@@ -52,10 +52,12 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    oltre il book una mossa è dimostrata solo se la dimostrazione rientra nel
    budget di 3 s. Una delle 546 posizioni delle linee di gioco dell'oracolo
    (`444443333147667773`) richiede 4,3 s su un Ryzen 5 5600X, quindi il
-   livello gioca il ripiego e perde una partita vinta. I runner di CI di
-   GitHub l'hanno dimostrata in tempo su un modello di CPU (Intel Xeon
-   Platinum 8573C) e non su un altro (AMD EPYC 7763); macchine più lente
-   possono sbagliarne di più.
+   livello gioca il ripiego e perde una partita vinta. Sui runner di CI di
+   GitHub, quattro esecuzioni dello stesso codice del motore l'hanno
+   dimostrata in tempo due volte e mancata due volte, una delle quali sullo
+   stesso modello di CPU (Intel Xeon Platinum 8573C) che l'aveva
+   dimostrata: è proprio al limite del budget. Macchine più lente possono
+   sbagliarne di più.
 3. **Vittoria più rapida oltre il book**: oltre il ply 17 il solver è
    "debole" (vittoria / pareggio / sconfitta), quindi una partita vinta resta
    sempre vinta ma non sempre per la via più rapida (circa il 73% di mosse
