@@ -8,6 +8,7 @@ import logging
 import os
 import platform
 import subprocess
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -77,30 +78,33 @@ def _sha256(path: Path, *, text: bool = False) -> str:
 
 
 def _cpu_model() -> str:
-    system = platform.system()
+    # `sys.platform` (not `platform.system()`) so that mypy, checking for one
+    # platform at a time, skips the branches that cannot run there.
+    model = ""
     try:
-        if system == "Windows":
+        if sys.platform == "win32":
             import winreg
 
             with winreg.OpenKey(
                 winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
             ) as key:
-                return str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).strip()
-        if system == "Darwin":
-            out = subprocess.run(
+                model = str(winreg.QueryValueEx(key, "ProcessorNameString")[0])
+        elif sys.platform == "darwin":
+            model = subprocess.run(
                 ["sysctl", "-n", "machdep.cpu.brand_string"],
                 capture_output=True,
                 text=True,
                 check=True,
                 timeout=10,
-            )
-            return out.stdout.strip()
-        for line in Path("/proc/cpuinfo").read_text().splitlines():
-            if line.startswith("model name"):
-                return line.split(":", 1)[1].strip()
+            ).stdout
+        else:
+            for line in Path("/proc/cpuinfo").read_text().splitlines():
+                if line.startswith("model name"):
+                    model = line.split(":", 1)[1]
+                    break
     except Exception as exc:  # pragma: no cover - platform-specific probing
         logger.debug("CPU model probe failed: %s", exc)
-    return platform.processor() or "unknown"
+    return model.strip() or platform.processor() or "unknown"
 
 
 def machine_info() -> dict[str, object]:
