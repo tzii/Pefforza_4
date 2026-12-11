@@ -1,20 +1,27 @@
-"""Generate the README's strength table from a scorecard - never typed by hand.
+"""Generate the README's measured tables from a scorecard - never typed by hand.
 
-The README holds a block between ``<!-- scorecard:strength:begin -->`` and
-``<!-- scorecard:strength:end -->``; :func:`render_file` rewrites it from
-``scorecard.json`` and ``check`` mode fails when the committed text has
-drifted from the committed scorecard.
+The README holds generated blocks between ``<!-- scorecard:NAME:begin -->``
+and ``<!-- scorecard:NAME:end -->`` (``strength``: every tier on the oracle;
+``ground-truth``: checks against data from outside the project).
+:func:`render_file` rewrites every block it finds from ``scorecard.json``,
+and ``check`` mode fails when the committed text has drifted from the
+committed scorecard.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from pefforza.scorecard.compare import format_value
 
-BEGIN = "<!-- scorecard:strength:begin -->"
-END = "<!-- scorecard:strength:end -->"
+
+def markers(name: str) -> tuple[str, str]:
+    return f"<!-- scorecard:{name}:begin -->", f"<!-- scorecard:{name}:end -->"
+
+
+BEGIN, END = markers("strength")
 SCORECARD_URL = "https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json"
 
 # Tier label as it appears in the table; ``neural`` carries the README's
@@ -89,13 +96,64 @@ def strength_block(card: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def ground_truth_block(card: dict[str, Any]) -> str:
+    metrics: dict[str, Any] = card["metrics"]
+
+    def cell(name: str) -> str:
+        return format_value(metrics.get(name)) if name in metrics else "not measured"
+
+    perft = metrics.get("perft.matches_oeis_a212693", {})
+    tromp = metrics.get("tromp.positions_match_rules", {})
+    sample = metrics.get("tromp.solver.sample", {}).get("value", {})
+    solver = metrics.get("tromp.solver.wdl_match", {})
+    lines = [
+        "| Check | Against | Result |",
+        "|---|---|---:|",
+        f"| Legal positions after each ply, 0 to {perft.get('max_ply', '?')} | "
+        "[OEIS A212693](https://oeis.org/A212693) | "
+        f"{cell('perft.matches_oeis_a212693')} |",
+    ]
+    if tromp:
+        lines += [
+            "| Every 8-ply position with no win and no forced move, up to mirroring | "
+            f"Tromp's database[^tromp], {tromp.get('rows', 0):,} positions | "
+            f"{cell('tromp.positions_match_rules')} |",
+            "| Opening book: win/draw/loss of the database positions it holds | "
+            f"Tromp's database | {cell('tromp.book.wdl_match')} |",
+            f"| Exact solver: win/draw/loss proven within {sample.get('time_budget', 0):g} s "
+            f"| every {sample.get('stride')}th database position (n = {solver.get('n')}) | "
+            f"{cell('tromp.solver.wdl_match')} |",
+            "",
+            f"Of those {solver.get('n')} solver positions, "
+            f"{cell('tromp.solver.unfinished')} did not finish within the budget and "
+            f"{cell('tromp.solver.wrong')} were proven wrong.",
+        ]
+    return "\n".join(lines)
+
+
+BLOCKS: dict[str, Callable[[dict[str, Any]], str]] = {
+    "strength": strength_block,
+    "ground-truth": ground_truth_block,
+}
+
+
 def render_text(text: str, card: dict[str, Any]) -> str:
-    begin, end = text.find(BEGIN), text.find(END)
-    if begin < 0 or end < begin:
-        raise RenderError(f"markers {BEGIN} ... {END} not found")
+    """Re-render every generated block present in ``text``."""
     nl = "\r\n" if "\r\n" in text else "\n"
-    block = strength_block(card).replace("\n", nl)
-    return text[: begin + len(BEGIN)] + nl + block + nl + text[end:]
+    found = False
+    for name, build in BLOCKS.items():
+        begin_marker, end_marker = markers(name)
+        begin, end = text.find(begin_marker), text.find(end_marker)
+        if begin < 0 and end < 0:
+            continue
+        if begin < 0 or end < begin:
+            raise RenderError(f"unbalanced markers {begin_marker} ... {end_marker}")
+        found = True
+        block = build(card).replace("\n", nl)
+        text = text[: begin + len(begin_marker)] + nl + block + nl + text[end:]
+    if not found:
+        raise RenderError("no <!-- scorecard:NAME:begin --> ... end markers found")
+    return text
 
 
 def render_file(path: Path, card: dict[str, Any], *, check: bool = False) -> bool:
@@ -113,4 +171,14 @@ def render_file(path: Path, card: dict[str, Any], *, check: bool = False) -> boo
     return True
 
 
-__all__ = ["BEGIN", "END", "RenderError", "render_file", "render_text", "strength_block"]
+__all__ = [
+    "BEGIN",
+    "BLOCKS",
+    "END",
+    "RenderError",
+    "ground_truth_block",
+    "markers",
+    "render_file",
+    "render_text",
+    "strength_block",
+]

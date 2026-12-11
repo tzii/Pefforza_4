@@ -80,6 +80,7 @@ Plain requirements files work too: `pip install -r requirements-dev.txt`
   - `agent/search/` — bitboards, the `hard` alpha-beta engine, the exact solver and the opening book.
   - `agent/oracle.py` — exact-oracle grading of any agent.
   - `agent/data/` — the opening book and the oracle set; `agent/models/` — the neural checkpoint.
+  - `scorecard/` — `python -m pefforza.scorecard`: every measured claim, compared and rendered into this README; `scorecard/ground-truth/` — datasets from outside the project, each with its license and checksum.
   - `agent/networks.py`, `agent/train.py` — CNN policy, solver distillation and PPO.
   - `envs/connect4_env.py` — Gymnasium environment.
   - `vision/` — board localization, adaptive classification, reading validation, diagnostics.
@@ -153,6 +154,23 @@ distinct games, one per color. It draws `hard` with both colors.
 [^leak]: Not a held-out measurement: 395 of the 729 oracle positions (340
     game-line, 55 random) also appear, up to mirroring, in the 308k-position
     set the bundled network was trained on.
+
+#### Checked against data from outside the project
+
+The oracle is labelled by the same native solver that built the opening
+book, so a mistake they share would go unnoticed. These checks compare
+Pefforza with counts and labels computed by other people:
+
+<!-- scorecard:ground-truth:begin -->
+| Check | Against | Result |
+|---|---|---:|
+| Legal positions after each ply, 0 to 10 | [OEIS A212693](https://oeis.org/A212693) | pass |
+<!-- scorecard:ground-truth:end -->
+
+[^tromp]: John Tromp's Connect-4 database (1995), UCI Machine Learning
+    Repository dataset 26, [doi:10.24432/C59P43](https://doi.org/10.24432/C59P43),
+    licensed CC BY 4.0. It ships unmodified, with its checksum and license
+    notice, in [`pefforza/scorecard/ground-truth/uci-connect-4/`](https://github.com/tzii/Pefforza_4/tree/main/pefforza/scorecard/ground-truth/uci-connect-4).
 
 Details: [search engine notes](https://github.com/tzii/Pefforza_4/blob/main/docs/search_engine.md).
 
@@ -299,6 +317,11 @@ the AI plays Yellow, translate between the two views with
 Released under the [GNU Affero General Public License v3.0 or later](https://github.com/tzii/Pefforza_4/blob/main/LICENSE).
 See `LICENSE` for the full text. The bundled opening book and oracle set were
 generated with [Pascal Pons' Connect Four solver](https://github.com/PascalPons/connect4)
-(AGPL-3.0). Contributor guidance lives in
+(AGPL-3.0). John Tromp's Connect-4 database
+([UCI #26](https://archive.ics.uci.edu/dataset/26/connect+4),
+[doi:10.24432/C59P43](https://doi.org/10.24432/C59P43)), used by the
+scorecard and shipped unmodified in `pefforza/scorecard/ground-truth/uci-connect-4/`,
+is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Contributor guidance lives in
 [CONTRIBUTING.md](https://github.com/tzii/Pefforza_4/blob/main/CONTRIBUTING.md) and
 [AGENTS.md](https://github.com/tzii/Pefforza_4/blob/main/AGENTS.md).

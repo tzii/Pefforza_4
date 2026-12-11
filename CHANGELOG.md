@@ -19,6 +19,27 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
   every pull request against the committed `benchmarks/scorecard.json`.
 - `ExactAgent` (behind the `impossible` tier) records how it chose its last
   move (`last_decision`).
+- **Ground truth from outside the project.** John Tromp's 8-ply Connect-4
+  database (UCI Machine Learning Repository #26, 67,557 positions,
+  CC BY 4.0) ships unmodified in `pefforza/scorecard/ground-truth/uci-connect-4/`
+  with its license notice, citation and SHA-256. The scorecard checks that
+  Pefforza's rules generate exactly its positions, that the opening book
+  agrees with every label it covers, and how many labels the exact solver
+  proves within the `impossible` move budget (unfinished proofs are
+  counted). The README shows these checks in a generated table.
+
+### Changed
+
+- The package license expression is now `AGPL-3.0-or-later AND CC-BY-4.0`,
+  because the wheel includes Tromp's CC BY 4.0 database; its notice is
+  installed with the package's license files.
+
+### Fixed
+
+- The wheel smoke test imported the source checkout instead of the
+  installed wheel for its `python -c` / `python -m` checks; it now runs
+  them outside the checkout, and also loads the bundled dataset and runs
+  the smoke scorecard from the wheel.
 
 ## [0.6.0] - 2026-12-11
 

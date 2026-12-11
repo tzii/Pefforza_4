@@ -25,8 +25,16 @@ from pefforza.scorecard.compare import (
     to_markdown,
 )
 from pefforza.scorecard.grading import grade, instrumented_impossible, is_critical, moves_text, rate
-from pefforza.scorecard.perft import OEIS_A212693, count_positions
-from pefforza.scorecard.render import BEGIN, END, RenderError, render_text, strength_block
+from pefforza.scorecard.perft import OEIS_A212693, count_positions, positions_at
+from pefforza.scorecard.render import (
+    BEGIN,
+    END,
+    RenderError,
+    ground_truth_block,
+    markers,
+    render_text,
+    strength_block,
+)
 from pefforza.scorecard.run import PROFILES, _sha256, machine_info, run_scorecard
 from pefforza.scorecard.stats import percentile, wilson, zero_failure_bound
 
@@ -77,6 +85,9 @@ def test_perft_rejects_out_of_range_depth():
         count_positions(len(OEIS_A212693))
     with pytest.raises(ValueError):
         count_positions(-1)
+    with pytest.raises(ValueError):
+        positions_at(-1)
+    assert positions_at(1) == {(0, 1 << (7 * c)) for c in range(7)}
 
 
 # ---------------------------------------------------------------- grading
@@ -154,12 +165,19 @@ def test_smoke_scorecard_has_meta_and_metrics(smoke_card):
     meta = smoke_card["meta"]
     assert meta["profile"] == "smoke"
     assert meta["native_solver"]["commit"].startswith("d6ba50d")
-    assert set(meta["data"]) == {"oracle_positions.json", "opening_book.xz", "notebook_model.zip"}
+    assert set(meta["data"]) == {
+        "oracle_positions.json",
+        "opening_book.xz",
+        "notebook_model.zip",
+        "uci-connect-4/connect+4.zip",
+    }
     metrics = smoke_card["metrics"]
     assert metrics["perft.matches_oeis_a212693"]["value"] is True
     assert metrics["oracle.line.impossible.value_preserving"]["kind"] == "rate"
     assert "oracle.line.impossible.unfinished_proofs" in metrics
     assert "oracle.random.medium.exactly_optimal" in metrics
+    assert metrics["tromp.positions_match_rules"]["value"] is True
+    assert metrics["tromp.solver.wrong"]["value"] == 0
     json.dumps(smoke_card)  # serializable as written
 
 
@@ -281,6 +299,26 @@ def test_render_replaces_only_the_marked_block(smoke_card):
     assert render_text(rendered, smoke_card) == rendered
     with pytest.raises(RenderError):
         render_text("no markers here", smoke_card)
+    with pytest.raises(RenderError, match="unbalanced"):
+        render_text(f"{END}\n{BEGIN}\n", smoke_card)
+
+
+def test_render_fills_every_block_present(smoke_card):
+    begin, end = markers("ground-truth")
+    text = f"{BEGIN}\n{END}\nmiddle\r\n{begin}\nold\n{end}\n"
+    rendered = render_text(text, smoke_card)
+    assert "| `impossible` |" in rendered and "middle" in rendered
+    assert "Tromp's database[^tromp], 67,557 positions | pass |" in rendered
+    assert "\r\n| Check | Against | Result |\r\n" in rendered  # keeps CRLF files CRLF
+    only_ground_truth = render_text(f"{begin}\n{end}\n", smoke_card)
+    assert "| Tier |" not in only_ground_truth
+
+
+def test_ground_truth_block_without_tromp_metrics(smoke_card):
+    card = copy.deepcopy(smoke_card)
+    card["metrics"] = {k: v for k, v in card["metrics"].items() if not k.startswith("tromp.")}
+    block = ground_truth_block(card)
+    assert "OEIS A212693" in block and "Tromp" not in block
 
 
 def test_strength_block_reports_fallbacks_and_misses(smoke_card):

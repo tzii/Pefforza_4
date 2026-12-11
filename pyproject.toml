@@ -8,8 +8,10 @@ version = "0.6.0"
 description = "Connect Four with an exact opening book and solver, a distilled CNN, computer vision and voice."
 readme = "README.md"
 requires-python = ">=3.10"
-license = "AGPL-3.0-or-later"
-license-files = ["LICENSE"]
+# The code is AGPL; John Tromp's Connect-4 database, shipped unmodified for
+# the scorecard (pefforza/scorecard/ground-truth/uci-connect-4/), is CC BY 4.0.
+license = "AGPL-3.0-or-later AND CC-BY-4.0"
+license-files = ["LICENSE", "pefforza/scorecard/ground-truth/uci-connect-4/LICENSE.md"]
 authors = [{ name = "Pefforza contributors" }]
 keywords = ["connect4", "reinforcement-learning", "computer-vision", "ppo"]
 classifiers = [
@@ -64,7 +66,7 @@ exclude = ["tests*", "notebooks*", ".kilo*", ".venv*"]
 # wheel install, not just from a source checkout. Verified by the wheel smoke
 # test job in CI.
 [tool.setuptools.package-data]
-pefforza = ["agent/models/*.zip", "agent/data/*"]
+pefforza = ["agent/models/*.zip", "agent/data/*", "scorecard/ground-truth/*/*"]
 
 # ----------------- Tooling -----------------
 

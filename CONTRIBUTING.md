@@ -52,8 +52,22 @@ python scripts/build_teacher_set.py  --solver path/to/c4solver --games 30000 --o
 python -m pefforza.agent.train --teacher teacher.npz --epochs 12     --out pefforza/agent/models/notebook_model.zip
 ```
 
-After regenerating, re-run `python -m pefforza.agent.evaluate --oracle
---difficulty impossible` (and `neural`) and update the README numbers.
+After regenerating, open a pull request: CI re-runs the scorecard and
+fails on any regression. If the numbers improve, commit the CI `scorecard`
+artifact as `benchmarks/scorecard.json` and regenerate the README tables
+with `python -m pefforza.scorecard render README.md`
+([benchmarks/README.md](benchmarks/README.md)); never type them by hand.
+
+## External datasets
+
+Ground truth from outside the project lives in
+`pefforza/scorecard/ground-truth/<name>/`, one directory per dataset, with
+a `README.md` (source, license, citation, how it is used), a `LICENSE.md`
+notice and a `SHA256SUMS` file that the scorecard enforces. These files are
+downloaded, not generated: never edit them. Adding a dataset, or shipping
+one in the wheel, is a licensing decision for the maintainer; record the
+license in `pyproject.toml` (`license` and `license-files`) when the data
+ships.
 
 ## Releasing
 

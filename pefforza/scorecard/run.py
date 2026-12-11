@@ -22,6 +22,8 @@ from pefforza.agent.search.book import DEFAULT_BOOK_PATH
 from pefforza.constants import DEFAULT_MODEL_PATH
 from pefforza.scorecard.grading import grade, instrumented_impossible, latency, rate
 from pefforza.scorecard.perft import OEIS_A212693, OEIS_URL, count_positions
+from pefforza.scorecard.tromp import ARCHIVE as TROMP_ARCHIVE
+from pefforza.scorecard.tromp import tromp_metrics
 
 logger = logging.getLogger(__name__)
 
@@ -49,11 +51,15 @@ class Profile:
     tiers: tuple[str, ...]
     oracle_stride: int = 1  # grade every n-th oracle position of each source
     impossible_budget: float = IMPOSSIBLE_TIME_BUDGET
+    # Solve every n-th position of Tromp's database (None: skip the database).
+    tromp_stride: int | None = None
 
 
 PROFILES: dict[str, Profile] = {
-    # Everything, exactly as shipped. CI runs this on every pull request.
-    "full": Profile("full", perft_max_ply=10, tiers=TIERS),
+    # Every tier as shipped; CI runs this on every pull request. The exact
+    # solver gets 101 of Tromp's 67,557 positions (every 675th) at the
+    # impossible move budget, which bounds the run to a few minutes.
+    "full": Profile("full", perft_max_ply=10, tiers=TIERS, tromp_stride=675),
     # A few seconds, for tests of the scorecard itself; not comparable.
     "smoke": Profile(
         "smoke",
@@ -61,6 +67,7 @@ PROFILES: dict[str, Profile] = {
         tiers=("impossible", "medium"),
         oracle_stride=40,
         impossible_budget=0.2,
+        tromp_stride=20_000,
     ),
 }
 
@@ -221,6 +228,10 @@ def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
     metrics: dict[str, dict[str, object]] = {}
     metrics.update(_perft_metrics(profile.perft_max_ply))
     metrics.update(_oracle_metrics(profile))
+    if profile.tromp_stride is not None:
+        metrics.update(
+            tromp_metrics(stride=profile.tromp_stride, time_budget=profile.impossible_budget)
+        )
     return {
         "schema": SCHEMA_VERSION,
         "meta": {
@@ -237,6 +248,7 @@ def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
                 "oracle_positions.json": _sha256(DEFAULT_ORACLE_PATH, text=True),
                 "opening_book.xz": _sha256(DEFAULT_BOOK_PATH),
                 "notebook_model.zip": _sha256(Path(DEFAULT_MODEL_PATH)),
+                "uci-connect-4/connect+4.zip": _sha256(TROMP_ARCHIVE),
             },
         },
         "metrics": metrics,
