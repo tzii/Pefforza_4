@@ -46,8 +46,12 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    tatticamente sicuro. Nelle esecuzioni misurate finora hanno conservato
    il valore tra 166 e 171 delle 183 posizioni casuali dell'oracolo; il
    numero dipende da quante dimostrazioni finiscono in tempo, quindi dalla
-   CPU e dall'esecuzione. La tabella del README, generata da
-   `benchmarks/scorecard.json`, riporta il dato del runner di CI.
+   CPU e dall'esecuzione. Le tabelle del README, generate da
+   `benchmarks/scorecard.json`, riportano i dati del runner di CI, comprese
+   le 3.000 posizioni fuori dal book del set held-out. Ogni mossa di ripiego
+   viene registrata nel log a livello INFO
+   (`impossible: no proof within ... s at ply ...`), così una partita mostra
+   quando il livello non stava giocando una mossa dimostrata.
 2. **Dimostrazioni che dipendono dalla CPU anche sulle linee di gioco**:
    oltre il book una mossa è dimostrata solo se la dimostrazione rientra nel
    budget di 3 s. Una delle 546 posizioni delle linee di gioco dell'oracolo

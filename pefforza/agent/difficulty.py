@@ -114,11 +114,19 @@ class ExactAgent:
             self.time_budget if position.moves >= EXACT_SOLVE_MIN_PLIES else OPENING_PROBE_BUDGET
         )
         result = self.solver.solve_root(position, time_budget=budget)
-        if result.move not in valid:
-            return self._decide(valid[0], "fallback", result.outcome, start)
-        return self._decide(
-            result.move, "proven" if result.proven else "fallback", result.outcome, start
-        )
+        move = result.move if result.move in valid else valid[0]
+        source: DecisionSource = "proven" if result.proven and move == result.move else "fallback"
+        decided = self._decide(move, source, result.outcome, start)
+        if source == "fallback":
+            # Every unfinished proof is visible in the log, not only in the scorecard.
+            logger.info(
+                "impossible: no proof within %.2f s at ply %d; playing the tactically-safe "
+                "fallback, column %d",
+                budget,
+                position.moves,
+                move + 1,
+            )
+        return decided
 
     def _decide(self, move: int, source: DecisionSource, outcome: str | None, start: float) -> int:
         self.last_decision = ExactDecision(move, source, outcome, time.perf_counter() - start)

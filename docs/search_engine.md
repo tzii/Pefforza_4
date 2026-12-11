@@ -58,7 +58,9 @@ already proven losing is never returned while an unresolved one exists -
 and the fallback is *tactically safe*: it avoids an immediate loss whenever
 an avoiding move exists. That is a one-ply guarantee, not a game-theoretic
 one: a drawish position can still be turned into a forced loss by the
-fallback, as long as the loss takes more than one ply to land.
+fallback, as long as the loss takes more than one ply to land. Every
+fallback is logged at INFO level with the budget, the ply and the column
+played, and `ExactAgent.last_decision` records it for the scorecard.
 
 Below `EXACT_SOLVE_MIN_PLIES` (14) the tier does not spend the full
 budget: shallow positions almost never fit an interactive weak solve, so
