@@ -127,7 +127,7 @@ positions (n = 183) come from two noisy players and are mostly off-book.
 | `medium` | 423/546 = 77.5% (73.8-80.8%) | 153/183 = 83.6% (77.6-88.3%) | 296/546 = 54.2% (50.0-58.3%) |
 | `easy` | 358/546 = 65.6% (61.5-69.4%) | 116/183 = 63.4% (56.2-70.0%) | 181/546 = 33.2% (29.3-37.2%) |
 
-Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `27fe4ea502` on AMD EPYC 9V74 80-Core Processor (Linux, Python 3.12.16, GitHub Actions), 2026-12-11.
+Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `8adc4e297a` on AMD EPYC 9V74 80-Core Processor (Linux, Python 3.12.16, GitHub Actions), 2026-12-11.
 
 On that machine, with a 3 s budget per move, 0 of its 546 game-line moves came from the budget fallback and 74 of its 183 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
 <!-- scorecard:strength:end -->
@@ -165,6 +165,11 @@ Pefforza with counts and labels computed by other people:
 | Check | Against | Result |
 |---|---|---:|
 | Legal positions after each ply, 0 to 10 | [OEIS A212693](https://oeis.org/A212693) | pass |
+| Every 8-ply position with no win and no forced move, up to mirroring | Tromp's database[^tromp], 67,557 positions | pass |
+| Opening book: win/draw/loss of the database positions it holds | Tromp's database | 461/461 = 100% (99.2-100%) |
+| Exact solver: win/draw/loss proven within 3 s | every 675th database position (n = 101) | 14/101 = 13.9% (8.4-21.9%) |
+
+Of those 101 solver positions, 87 did not finish within the budget and 0 were proven wrong.
 <!-- scorecard:ground-truth:end -->
 
 [^tromp]: John Tromp's Connect-4 database (1995), UCI Machine Learning
