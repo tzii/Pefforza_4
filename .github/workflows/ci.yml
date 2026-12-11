@@ -33,12 +33,11 @@ jobs:
             python-version: "3.13"
 
     steps:
-      # Pinned by SHA (v4.2.2) per OWASP / OpenSSF guidance for third-party
-      # actions; avoids supply-chain risk of mutable tags.
+      # Actions are pinned by commit SHA (OWASP / OpenSSF guidance): a
+      # mutable tag cannot change what runs. The comment names the tag.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # actions/setup-python@v5.4.0
       - name: Set up Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
@@ -96,8 +95,20 @@ jobs:
 
       - name: Build sdist and wheel
         run: |
-          python -m pip install --upgrade pip build
+          python -m pip install --upgrade pip build twine
           python -m build
+          python -m twine check --strict dist/*
+
+      # The same checks the Release workflow runs on a tag, so a release
+      # never fails on metadata that every PR could have caught.
+      - name: Version has a dated changelog section
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if ! grep -q "^## \[$version\] - [0-9]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no dated '## [$version] - YYYY-MM-DD' section"
+            exit 1
+          fi
+          ls dist/pefforza-$version.tar.gz dist/pefforza-$version-py3-none-any.whl
 
       - name: Install wheel into a clean venv
         run: |

@@ -59,12 +59,19 @@ After regenerating, re-run `python -m pefforza.agent.evaluate --oracle
 
 1. Move the `## [Unreleased]` entries into a new `## [X.Y.Z] - YYYY-MM-DD`
    section of `CHANGELOG.md` and set `version = "X.Y.Z"` in `pyproject.toml`.
-2. Merge to `main`, then tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+   The CI `Wheel smoke test` job fails until the version has a dated
+   section, and runs `twine check --strict` on the built distributions, so
+   every pull request already passes the checks the release will run.
+2. Merge to `main`, then tag the merge commit and push the tag:
+   `git tag vX.Y.Z && git push origin vX.Y.Z`. If the date in the changelog
+   is not the tag date, fix it first.
 3. The `Release` workflow checks that the tag, the version and the changelog
    agree, builds and verifies the distributions, publishes to PyPI through
    Trusted Publishing, and creates the GitHub release from the changelog
-   section. (One-time PyPI setup: add a trusted publisher for workflow
-   `release.yml`, environment `pypi`.)
+   section. (One-time PyPI setup: add a pending trusted publisher for project
+   `pefforza`, owner `tzii`, repository `Pefforza_4`, workflow `release.yml`,
+   environment `pypi`; and create the `pypi` environment in the repository
+   settings.)
 
 ## Reporting issues
 

@@ -1,14 +1,15 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pefforza"
 version = "0.6.0"
-description = "Connect 4 AI with computer vision, voice, and a PPO agent (Pefforza)."
+description = "Connect Four with an exact opening book and solver, a distilled CNN, computer vision and voice."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "AGPL-3.0-or-later" }
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 authors = [{ name = "Pefforza contributors" }]
 keywords = ["connect4", "reinforcement-learning", "computer-vision", "ppo"]
 classifiers = [
@@ -34,6 +35,12 @@ dependencies = [
     "pygame>=2.5,<3",
     "pyttsx3>=2.90",
 ]
+
+[project.urls]
+Homepage = "https://tzii.github.io/Pefforza_4/"
+Source = "https://github.com/tzii/Pefforza_4"
+Changelog = "https://github.com/tzii/Pefforza_4/blob/main/CHANGELOG.md"
+Issues = "https://github.com/tzii/Pefforza_4/issues"
 
 [project.optional-dependencies]
 dev = [
