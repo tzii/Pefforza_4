@@ -6,21 +6,21 @@
     "impossible_time_budget": 3.0,
     "pefforza_version": "0.6.0",
     "git": {
-      "sha": "16b172b5fdf458db277ef123ac4273b3627267f8",
-      "dirty": true
+      "sha": "f3a5957e3276448644973fbfa4eda8eabf1408f3",
+      "dirty": false
     },
     "machine": {
-      "os": "Windows",
-      "os_release": "11",
-      "arch": "AMD64",
-      "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
-      "cpu_count": 12,
-      "python": "3.13.17",
-      "ci": false,
-      "fingerprint": "Windows|AMD Ryzen 5 5600X 6-Core Processor|12|py3.13"
+      "os": "Linux",
+      "os_release": "7.0.0-1020-azure",
+      "arch": "x86_64",
+      "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "cpu_count": 4,
+      "python": "3.12.16",
+      "ci": true,
+      "fingerprint": "Linux|INTEL(R) XEON(R) PLATINUM 8573C|4|py3.12"
     },
-    "started_utc": "2026-12-11T17:17:08+00:00",
-    "duration_seconds": 180.0,
+    "started_utc": "2026-12-11T17:36:42+00:00",
+    "duration_seconds": 86.7,
     "native_solver": {
       "repository": "https://github.com/PascalPons/connect4",
       "commit": "d6ba50d8aaf2308c769d9bf2abd42d90f34baf41",
@@ -28,7 +28,7 @@
       "role": "generated the bundled opening book and oracle set"
     },
     "data": {
-      "oracle_positions.json": "16beee4f53c8b5474c879a44f66d46ca50a65e450c9b166e5776b38164525f4c",
+      "oracle_positions.json": "c1d9a2d9daeebb9d3a47c5883a5f14adae5d8cb8d41c114b9ce3018ac3fc0895",
       "opening_book.xz": "ff0f12f8238533e1f4d46d76f063d3d46f90bf3f0733e64253fba66bdcdfa284",
       "notebook_model.zip": "99f09073a619e56a3fb3342719f9c870fb480f20e53f0706899a2177384ccdee"
     }
@@ -68,27 +68,27 @@
     },
     "oracle.line.impossible.value_preserving": {
       "kind": "rate",
-      "k": 545,
+      "k": 546,
       "n": 546,
-      "value": 0.998168,
+      "value": 1.0,
       "ci95": [
-        0.989699,
-        0.999677
+        0.993014,
+        1.0
       ],
       "better": "higher",
-      "deterministic": false
+      "deterministic": true
     },
     "oracle.line.impossible.value_preserving_critical": {
       "kind": "rate",
-      "k": 371,
+      "k": 372,
       "n": 372,
-      "value": 0.997312,
+      "value": 1.0,
       "ci95": [
-        0.984932,
-        0.999525
+        0.989779,
+        1.0
       ],
       "better": "higher",
-      "deterministic": false
+      "deterministic": true
     },
     "oracle.line.impossible.exactly_optimal": {
       "kind": "rate",
@@ -100,17 +100,15 @@
         0.951997
       ],
       "better": "higher",
-      "deterministic": false
+      "deterministic": true
     },
     "oracle.line.impossible.misses": {
       "kind": "info",
-      "value": [
-        "444443333147667773"
-      ]
+      "value": []
     },
     "oracle.line.impossible.unfinished_proofs": {
       "kind": "count",
-      "value": 2,
+      "value": 0,
       "better": "lower",
       "deterministic": false
     },
@@ -119,66 +117,65 @@
       "value": {
         "book": 342,
         "safety_net": 121,
-        "proven": 81,
-        "fallback": 2
+        "proven": 83
       }
     },
     "oracle.line.impossible.latency_p50": {
       "kind": "seconds",
-      "value": 0.0013,
+      "value": 0.0005,
       "better": "lower",
       "deterministic": false
     },
     "oracle.line.impossible.latency_p95": {
       "kind": "seconds",
-      "value": 0.0153,
+      "value": 0.0052,
       "better": "lower",
       "deterministic": false
     },
     "oracle.line.impossible.latency_p99": {
       "kind": "seconds",
-      "value": 0.902,
+      "value": 0.3081,
       "better": "lower",
       "deterministic": false
     },
     "oracle.line.impossible.latency_max": {
       "kind": "seconds",
-      "value": 3.0029,
+      "value": 2.5359,
       "better": "lower",
       "deterministic": false
     },
     "oracle.random.impossible.value_preserving": {
       "kind": "rate",
-      "k": 166,
+      "k": 171,
       "n": 183,
-      "value": 0.907104,
+      "value": 0.934426,
       "ci95": [
-        0.856277,
-        0.941191
+        0.888894,
+        0.962095
       ],
       "better": "higher",
       "deterministic": false
     },
     "oracle.random.impossible.value_preserving_critical": {
       "kind": "rate",
-      "k": 78,
+      "k": 83,
       "n": 95,
-      "value": 0.821053,
+      "value": 0.873684,
       "ci95": [
-        0.731986,
-        0.885164
+        0.792079,
+        0.926243
       ],
       "better": "higher",
       "deterministic": false
     },
     "oracle.random.impossible.exactly_optimal": {
       "kind": "rate",
-      "k": 136,
+      "k": 144,
       "n": 183,
-      "value": 0.743169,
+      "value": 0.786885,
       "ci95": [
-        0.675327,
-        0.801013
+        0.721973,
+        0.840001
       ],
       "better": "higher",
       "deterministic": false
@@ -197,17 +194,12 @@
         "773454475",
         "444444773533",
         "461244422467",
-        "741564432427",
-        "145456552444453",
-        "444442212432565265",
-        "474344675515655241",
-        "656675461553434434",
-        "774674662325622744"
+        "741564432427"
       ]
     },
     "oracle.random.impossible.unfinished_proofs": {
       "kind": "count",
-      "value": 80,
+      "value": 74,
       "better": "lower",
       "deterministic": false
     },
@@ -215,32 +207,32 @@
       "kind": "info",
       "value": {
         "book": 15,
-        "fallback": 80,
+        "fallback": 74,
         "safety_net": 51,
-        "proven": 37
+        "proven": 43
       }
     },
     "oracle.random.impossible.latency_p50": {
       "kind": "seconds",
-      "value": 0.0508,
+      "value": 0.0283,
       "better": "lower",
       "deterministic": false
     },
     "oracle.random.impossible.latency_p95": {
       "kind": "seconds",
-      "value": 3.0021,
+      "value": 1.8884,
       "better": "lower",
       "deterministic": false
     },
     "oracle.random.impossible.latency_p99": {
       "kind": "seconds",
-      "value": 3.0028,
+      "value": 3.0008,
       "better": "lower",
       "deterministic": false
     },
     "oracle.random.impossible.latency_max": {
       "kind": "seconds",
-      "value": 3.0032,
+      "value": 3.0008,
       "better": "lower",
       "deterministic": false
     },

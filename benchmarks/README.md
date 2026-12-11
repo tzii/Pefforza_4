@@ -7,8 +7,8 @@ project. It is produced by
 python -m pefforza.scorecard            # writes scorecard.json
 ```
 
-on the CI runner (GitHub Actions `ubuntu-latest`, the slowest supported
-machine), and never edited by hand.
+on the CI runner (GitHub Actions `ubuntu-latest`, the reference machine:
+the acceptance gates must pass there), and never edited by hand.
 
 ## What it measures
 
@@ -48,6 +48,14 @@ scorecard.json`, shown in the job summary). Any regression fails the job:
 - a metric that disappears.
 
 A changed sample size means the dataset changed: it is shown, not judged.
+
+`ubuntu-latest` is not one machine. Two consecutive runs with identical
+engine code landed on an AMD EPYC 7763 and an Intel Xeon Platinum 8573C,
+and `impossible` proved one more game-line position in time on the Xeon. So a
+clock-dependent metric is often *not judged*: only the deterministic ones -
+every other tier, every check, and `impossible` whenever no move fell back -
+are guaranteed a verdict on every pull request. That gap closes when
+`impossible`'s correctness stops depending on the clock.
 
 ## Updating the baseline
 

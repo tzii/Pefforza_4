@@ -43,13 +43,18 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    una partita già iniziata (ad esempio su una scacchiera fisica dove
    qualcun altro ha giocato l'apertura), le posizioni poco profonde possono
    non essere dimostrabili entro il budget e la mossa è il ripiego
-   tatticamente sicuro: conservano il valore 170 delle 183 posizioni
-   casuali dell'oracolo (92,9%, IC 95% 88,2-95,8%).
+   tatticamente sicuro. Nelle esecuzioni misurate finora hanno conservato
+   il valore tra 166 e 171 delle 183 posizioni casuali dell'oracolo; il
+   numero dipende da quante dimostrazioni finiscono in tempo, quindi dalla
+   CPU e dall'esecuzione. La tabella del README, generata da
+   `benchmarks/scorecard.json`, riporta il dato del runner di CI.
 2. **Dimostrazioni che dipendono dalla CPU anche sulle linee di gioco**:
    oltre il book una mossa è dimostrata solo se la dimostrazione rientra nel
    budget di 3 s. Una delle 546 posizioni delle linee di gioco dell'oracolo
    (`444443333147667773`) richiede 4,3 s su un Ryzen 5 5600X, quindi il
-   livello gioca il ripiego e perde una partita vinta; macchine più lente
+   livello gioca il ripiego e perde una partita vinta. I runner di CI di
+   GitHub l'hanno dimostrata in tempo su un modello di CPU (Intel Xeon
+   Platinum 8573C) e non su un altro (AMD EPYC 7763); macchine più lente
    possono sbagliarne di più.
 3. **Vittoria più rapida oltre il book**: oltre il ply 17 il solver è
    "debole" (vittoria / pareggio / sconfitta), quindi una partita vinta resta

@@ -120,15 +120,15 @@ positions (n = 183) come from two noisy players and are mostly off-book.
 <!-- scorecard:strength:begin -->
 | Tier | Value-preserving, game lines | Value-preserving, random | Exactly optimal, game lines |
 |---|---:|---:|---:|
-| `impossible` | 545/546 = 99.8% (99.0-100%) | 166/183 = 90.7% (85.6-94.1%) | 510/546 = 93.4% (91.0-95.2%) |
+| `impossible` | 546/546 = 100% (99.3-100%) | 171/183 = 93.4% (88.9-96.2%) | 510/546 = 93.4% (91.0-95.2%) |
 | `neural`[^leak] | 526/546 = 96.3% (94.4-97.6%) | 170/183 = 92.9% (88.2-95.8%) | 490/546 = 89.7% (86.9-92.0%) |
 | `hard` | 496/546 = 90.8% (88.1-93.0%) | 164/183 = 89.6% (84.4-93.3%) | 431/546 = 78.9% (75.3-82.1%) |
 | `medium` | 423/546 = 77.5% (73.8-80.8%) | 153/183 = 83.6% (77.6-88.3%) | 296/546 = 54.2% (50.0-58.3%) |
 | `easy` | 358/546 = 65.6% (61.5-69.4%) | 116/183 = 63.4% (56.2-70.0%) | 181/546 = 33.2% (29.3-37.2%) |
 
-Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `16b172b5fd` on AMD Ryzen 5 5600X 6-Core Processor (Windows, Python 3.13.17), 2026-12-11.
+Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `f3a5957e32` on INTEL(R) XEON(R) PLATINUM 8573C (Linux, Python 3.12.16, GitHub Actions), 2026-12-11.
 
-On that machine, with a 3 s budget per move, 2 of its 546 game-line moves came from the budget fallback and 80 of its 183 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: `444443333147667773`.
+On that machine, with a 3 s budget per move, 0 of its 546 game-line moves came from the budget fallback and 74 of its 183 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
 <!-- scorecard:strength:end -->
 
 `python -m pefforza.scorecard` re-measures every number here (and more:
