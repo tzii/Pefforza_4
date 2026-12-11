@@ -22,6 +22,8 @@ from pefforza.agent.search.book import DEFAULT_BOOK_PATH
 from pefforza.constants import DEFAULT_MODEL_PATH
 from pefforza.scorecard.grading import grade, instrumented_impossible, latency, rate
 from pefforza.scorecard.perft import OEIS_A212693, OEIS_URL, count_positions
+from pefforza.scorecard.pons import DATASET_DIR as PONS_DIR
+from pefforza.scorecard.pons import pons_metrics
 from pefforza.scorecard.tromp import ARCHIVE as TROMP_ARCHIVE
 from pefforza.scorecard.tromp import tromp_metrics
 
@@ -53,13 +55,34 @@ class Profile:
     impossible_budget: float = IMPOSSIBLE_TIME_BUDGET
     # Solve every n-th position of Tromp's database (None: skip the database).
     tromp_stride: int | None = None
+    # Solve every n-th position of each named Pons set (empty: skip them, and
+    # skip the download they need).
+    pons_strides: tuple[tuple[str, int], ...] = ()
+
+
+# Pons' easy sets are solved in full; the harder ones are sampled so the
+# unfinished proofs (3 s each) keep the run within minutes.
+FULL_PONS_STRIDES = (
+    ("Test_L3_R1", 1),
+    ("Test_L2_R1", 1),
+    ("Test_L1_R1", 1),
+    ("Test_L2_R2", 10),
+    ("Test_L1_R2", 20),
+    ("Test_L1_R3", 20),
+)
 
 
 PROFILES: dict[str, Profile] = {
     # Every tier as shipped; CI runs this on every pull request. The exact
     # solver gets 101 of Tromp's 67,557 positions (every 675th) at the
     # impossible move budget, which bounds the run to a few minutes.
-    "full": Profile("full", perft_max_ply=10, tiers=TIERS, tromp_stride=675),
+    "full": Profile(
+        "full",
+        perft_max_ply=10,
+        tiers=TIERS,
+        tromp_stride=675,
+        pons_strides=FULL_PONS_STRIDES,
+    ),
     # A few seconds, for tests of the scorecard itself; not comparable.
     "smoke": Profile(
         "smoke",
@@ -233,6 +256,10 @@ def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
         metrics.update(
             tromp_metrics(stride=profile.tromp_stride, time_budget=profile.impossible_budget)
         )
+    if profile.pons_strides:
+        metrics.update(
+            pons_metrics(strides=dict(profile.pons_strides), time_budget=profile.impossible_budget)
+        )
     return {
         "schema": SCHEMA_VERSION,
         "meta": {
@@ -250,6 +277,7 @@ def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
                 "opening_book.xz": _sha256(DEFAULT_BOOK_PATH),
                 "notebook_model.zip": _sha256(Path(DEFAULT_MODEL_PATH)),
                 "uci-connect-4/connect+4.zip": _sha256(TROMP_ARCHIVE),
+                "pons-benchmark/SHA256SUMS": _sha256(PONS_DIR / "SHA256SUMS", text=True),
             },
         },
         "metrics": metrics,

@@ -172,6 +172,14 @@ Pefforza with counts and labels computed by other people:
     licensed CC BY 4.0. It ships unmodified, with its checksum and license
     notice, in [`pefforza/scorecard/ground-truth/uci-connect-4/`](https://github.com/tzii/Pefforza_4/tree/main/pefforza/scorecard/ground-truth/uci-connect-4).
 
+[^pons]: The six 1,000-position test sets of Pascal Pons'
+    [solver tutorial](http://blog.gamesolver.org/solving-connect-four/02-test-protocol/),
+    with exact scores. They carry no license, so they are not shipped: the
+    scorecard downloads them and checks pinned SHA-256s
+    ([details](https://github.com/tzii/Pefforza_4/tree/main/pefforza/scorecard/ground-truth/pons-benchmark)).
+    Pefforza's book was generated with Pons' solver, so the book row checks
+    against an independently published reference, not an independent author.
+
 Details: [search engine notes](https://github.com/tzii/Pefforza_4/blob/main/docs/search_engine.md).
 
 ### Terminal

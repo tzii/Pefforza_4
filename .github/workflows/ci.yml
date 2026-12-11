@@ -108,6 +108,15 @@ jobs:
       - name: README strength table matches the committed scorecard
         run: python -m pefforza.scorecard render README.md --scorecard benchmarks/scorecard.json --check
 
+      # Pons' benchmark files may not be redistributed, so the scorecard
+      # downloads them and checks their pinned SHA-256s; keep them between
+      # runs (default cache location on Linux: ~/.cache/pefforza).
+      - name: Cache downloaded ground-truth data
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pefforza
+          key: ground-truth-${{ hashFiles('pefforza/scorecard/ground-truth/*/SHA256SUMS') }}
+
       - name: Measure
         run: python -m pefforza.scorecard --out scorecard.json
 
