@@ -24,11 +24,18 @@ from pefforza.scorecard.compare import (
     regressions,
     to_markdown,
 )
-from pefforza.scorecard.grading import grade, instrumented_impossible, is_critical, moves_text, rate
+from pefforza.scorecard.grading import (
+    grade,
+    instrumented_impossible,
+    is_critical,
+    moves_text,
+    rate,
+    seconds_metric,
+)
 from pefforza.scorecard.perft import OEIS_A212693, count_positions
 from pefforza.scorecard.render import BEGIN, END, RenderError, render_text, strength_block
 from pefforza.scorecard.run import PROFILES, _sha256, machine_info, run_scorecard
-from pefforza.scorecard.stats import percentile, wilson, zero_failure_bound
+from pefforza.scorecard.stats import percentile, percentile_ci, wilson, zero_failure_bound
 
 # ------------------------------------------------------------------ stats
 
@@ -52,6 +59,20 @@ def test_zero_failure_bound_is_the_rule_of_three():
     assert zero_failure_bound(3000) == pytest.approx(3 / 3000, rel=0.01)
     with pytest.raises(ValueError):
         zero_failure_bound(0)
+
+
+def test_percentile_ci_is_the_exact_order_statistic_interval():
+    # The textbook 95% interval for the median of 100 values: 40th to 61st.
+    assert percentile_ci(range(1, 101), 50) == (40, 61)
+    # A p99 from 546 moves is bounded above only by the slowest move...
+    assert percentile_ci(range(1, 547), 99)[1] == 546
+    # ...and from 183 moves not at all.
+    assert percentile_ci(range(1, 184), 99)[1] is None
+    assert percentile_ci([5.0], 50) == (None, None)
+    with pytest.raises(ValueError):
+        percentile_ci([], 50)
+    with pytest.raises(ValueError):
+        percentile_ci([1.0], 100)
 
 
 def test_percentile_nearest_rank():
@@ -232,12 +253,26 @@ def test_checks_counts_seconds_and_info():
     assert _status(_card({"m": count(4, False)}), _card({"m": count(20, False)})) == REGRESSION
     assert _status(_card({"m": count(4)}), _card({"m": count(2)})) == BETTER
 
-    def secs(v):
-        return {"kind": "seconds", "value": v, "deterministic": False}
+    def secs(v, ci=None, limit=None):
+        return seconds_metric(v, ci95=ci, limit=limit)
 
-    assert _status(_card({"m": secs(1.0)}), _card({"m": secs(1.1)})) == OK
-    assert _status(_card({"m": secs(1.0)}), _card({"m": secs(2.0)})) == REGRESSION
-    assert _status(_card({"m": secs(1.0)}), _card({"m": secs(0.5)})) == BETTER
+    # A percentile is judged against the baseline's interval, same machine only.
+    base = _card({"m": secs(0.3, ci=(0.2, 2.5))})
+    assert _status(base, _card({"m": secs(0.39)})) == OK  # the CI flake: noise
+    assert _status(base, _card({"m": secs(2.6)})) == REGRESSION
+    assert _status(base, _card({"m": secs(0.1)})) == BETTER
+    assert _status(base, _card({"m": secs(9.0)}, fingerprint="m2")) == NOT_JUDGED
+    unbounded = _card({"m": secs(3.0, ci=(1.0, None))})
+    assert _status(unbounded, _card({"m": secs(30.0)})) == OK
+    assert _status(_card({"m": secs(1.0)}), _card({"m": secs(2.0)})) == NOT_JUDGED
+    # The maximum is held to the move budget on any machine.
+    assert (
+        _status(_card({"m": secs(2.5, limit=3.0)}), _card({"m": secs(3.2, limit=3.0)}, "m2")) == OK
+    )
+    assert (
+        _status(_card({"m": secs(2.5, limit=3.0)}), _card({"m": secs(3.4, limit=3.0)}, "m2"))
+        == REGRESSION
+    )
 
     info = {"kind": "info", "value": [1]}
     assert _status(_card({"m": info}), _card({"m": {"kind": "info", "value": [2]}})) == CHANGED
@@ -264,6 +299,7 @@ def test_format_value_covers_every_kind():
     assert format_value(rate(0, 0)) == "n = 0"
     assert format_value({"kind": "check", "value": False}) == "FAIL"
     assert format_value({"kind": "seconds", "value": 1.23456}) == "1.235 s"
+    assert format_value(seconds_metric(0.3, ci95=(0.2, None))) == "0.300 s (0.200-?)"
     assert format_value({"kind": "info", "value": "x" * 80}).endswith("...")
     assert format_value({"kind": "count", "value": 3}) == "3"
     assert format_value(None) == "-"

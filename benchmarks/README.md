@@ -42,10 +42,20 @@ scorecard.json`, shown in the job summary). Any regression fails the job:
 - a deterministic rate whose count drops (a run is deterministic when no move
   depended on the clock - no budget fallback);
 - a clock-dependent rate below the baseline's 95% interval, a clock-dependent
-  count beyond run-to-run noise, or a latency more than 25% and 50 ms slower -
-  judged only when both runs come from the same machine (OS, CPU model, core
-  count, Python version);
+  count beyond run-to-run noise, or a latency percentile above the
+  baseline's 95% interval - judged only when both runs come from the same
+  machine (OS, CPU model, core count, Python version);
+- a maximum move time above 110% of the move budget, on any machine;
 - a metric that disappears.
+
+Latency percentiles carry an exact, distribution-free 95% interval (the
+order statistics whose ranks bound the percentile with 95% probability), so
+a slowdown must exceed what the baseline's own sample allows. A fixed
+tolerance does not work: two CI runs of the same engine code on the same
+CPU model (Intel Xeon Platinum 8573C) gave a game-line p99 of 0.308 s and
+0.391 s. With 546 moves, a p99 rests on about five of them. The interval
+says how little that pins down: its upper bound is the slowest move. With
+183 moves a p99 has no upper bound at all, and is shown but cannot fail.
 
 A changed sample size means the dataset changed: it is shown, not judged.
 

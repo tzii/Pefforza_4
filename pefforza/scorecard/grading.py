@@ -18,7 +18,7 @@ from pefforza.agent.evaluate import Agent
 from pefforza.agent.minimax import tactical_safety_net
 from pefforza.agent.oracle import OraclePosition
 from pefforza.rules import Board, available_columns
-from pefforza.scorecard.stats import percentile, wilson
+from pefforza.scorecard.stats import percentile, percentile_ci, wilson
 
 
 def moves_text(position: OraclePosition) -> str:
@@ -125,17 +125,33 @@ def rate(k: int, n: int, *, deterministic: bool = True) -> dict[str, object]:
     }
 
 
-def seconds_metric(value: float) -> dict[str, object]:
-    return {"kind": "seconds", "value": round(value, 4), "better": "lower", "deterministic": False}
-
-
-def latency(seconds: list[float]) -> dict[str, dict[str, object]]:
-    return {
-        "latency_p50": seconds_metric(percentile(seconds, 50)),
-        "latency_p95": seconds_metric(percentile(seconds, 95)),
-        "latency_p99": seconds_metric(percentile(seconds, 99)),
-        "latency_max": seconds_metric(max(seconds)),
+def seconds_metric(
+    value: float,
+    *,
+    ci95: tuple[float | None, float | None] | None = None,
+    limit: float | None = None,
+) -> dict[str, object]:
+    """A timing. ``ci95`` lets compare tell a slowdown from noise; ``limit``
+    is a bound the value must respect on any machine (a time budget)."""
+    metric: dict[str, object] = {
+        "kind": "seconds",
+        "value": round(value, 4),
+        "better": "lower",
+        "deterministic": False,
     }
+    if ci95 is not None:
+        metric["ci95"] = [None if v is None else round(v, 4) for v in ci95]
+    if limit is not None:
+        metric["limit"] = limit
+    return metric
+
+
+def latency(seconds: list[float], *, budget: float | None = None) -> dict[str, dict[str, object]]:
+    """Percentiles with distribution-free 95% intervals; the maximum against the budget."""
+    return {
+        f"latency_p{q}": seconds_metric(percentile(seconds, q), ci95=percentile_ci(seconds, q))
+        for q in (50, 95, 99)
+    } | {"latency_max": seconds_metric(max(seconds), limit=budget)}
 
 
 __all__ = [
