@@ -3,8 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+  # Every PR, not only PRs into main: stacked PRs (base = another feature
+  # branch) must show green CI before they are merged in order.
   pull_request:
-    branches: [main]
 
 # Least-privilege: read source only. Workflows that need to write must opt in.
 permissions:
