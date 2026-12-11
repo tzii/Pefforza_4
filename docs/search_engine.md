@@ -124,7 +124,8 @@ get node allowances that grow 4x per round (starting at 2,000 nodes), so the
 cheapest proof surfaces first; aborted searches store nothing in the
 transposition table and finished subtrees are reused, so the repeated work
 stays bounded. The slowest game-line proof in the oracle set dropped from
-9.5 s to 2.9 s. Off-book "random" positions can get slower (one went from
+9.5 s to 2.9 s when this was written; the 2026-12-11 measurement found one
+that takes 4.3-4.5 s (see below). Off-book "random" positions can get slower (one went from
 9.7 s to 32.7 s unbudgeted), which only matters when the AI joins a game in
 progress; the budget still bounds the response time.
 
@@ -140,17 +141,23 @@ half randomly, and 183 *random* positions from two noisy players.
 python -m pefforza.agent.evaluate --oracle --difficulty impossible
 ```
 
-| `impossible`, line positions | value-preserving | exactly optimal |
-|---|---:|---:|
-| plies 0-11 | 100% | 100% |
-| plies 12-17 | 100% | 100% |
-| plies 18-25 | 100% | 73.3% |
-| plies 26-41 | 100% | 72.7% |
-| all (546) | **100%** | 93.4% |
+| `impossible`, line positions | n | value-preserving | exactly optimal |
+|---|---:|---:|---:|
+| plies 0-11 | 271 | 271 (100%) | 271 (100%) |
+| plies 12-17 | 141 | 141 (100%) | 141 (100%) |
+| plies 18-25 | 101 | 100 (99.0%) | 73 (72.3%) |
+| plies 26-41 | 33 | 33 (100%) | 24 (72.7%) |
+| all | 546 | **545 (99.8%)** | 509 (93.2%) |
 
-Over all 729 positions, including off-book ones, it is 98.4%
-value-preserving. Past the book the solver is weak (win / draw / loss), so
-a won position always stays won but not always by the fastest route.
+Measured 2026-12-11 on a Ryzen 5 5600X (Windows 11, Python 3.13). The one
+miss, `444443333147667773`, is a won position whose proof takes 4.3-4.5 s
+from a cold transposition table on that machine: the 3 s budget expires and
+the fallback (column 6) loses, where column 7 wins. Past the book the result
+therefore depends on CPU speed. On the 183 random positions it is 170/183
+(92.9%, 95% CI 88.2-95.8%) value-preserving
+(`--oracle-source random`). Past the book the solver is weak (win / draw /
+loss), so a proven won position stays won but not always by the fastest
+route.
 
 ## Reproducible benchmark
 

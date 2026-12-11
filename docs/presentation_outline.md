@@ -69,7 +69,7 @@ diagnosable and measured package.
   calibration and experiment notebooks.
 - May: package refactor, minimax, safety net, watchdog, vision tests and CI.
 - September: bitboard engines, board-state validation, exact solver.
-- October: opening book and exact oracle (perfect play), automatic board
+- October: opening book and exact oracle, automatic board
   localization and lighting adaptation, solver-taught neural network.
 
 ### 4. One engine, three experiences, five levels
@@ -112,7 +112,7 @@ verifiable representation.
 - Rewards: +1 win, 0 transition/draw, -10 illegal move; the training wrapper
   turns an opponent win into -1.
 
-### 7. Perfect play needs an opening book
+### 7. Exact play needs an opening book
 
 **Claim:** pure-Python search cannot prove the opening in time, so the
 answers are computed once, offline, and looked up.
@@ -124,15 +124,17 @@ opponent branches, ending at ply 17; the size: 533k positions in 950 KiB.
 - Measured: with 3 s, only 4-56% of positions at plies 8-13 could be proven.
 - A native solver (Pascal Pons) computes the strongly optimal move for every
   position the AI can reach up to ply 17, for both colors.
-- After the book the Python solver proves every move; interleaved root
-  proofs keep it under the 3 s budget.
+- After the book the Python solver proves a move whenever the proof fits
+  the 3 s budget; interleaved root proofs make more of them fit. One
+  game-line position still needs 4.3 s, so the tier misses it.
 
 ### 8. "Perfect" is measured, not claimed
 
 **Claim:** an exact oracle grades every move of every tier.
 
 **Visual:** bar chart of value-preserving moves per tier on game lines:
-impossible 100%, neural 96.3%, hard 90.8%, medium 77.5%, easy 65.6%.
+impossible 99.8% (545/546), neural 96.3%, hard 90.8%, medium 77.5%,
+easy 65.6% (n = 546 each; neural is not held out).
 
 **Speaker notes:**
 - 729 positions with the exact score of every column.
@@ -216,7 +218,8 @@ observed bugs into automated regressions.
 
 ### 14. The next step starts from real limits
 
-**Claim:** Pefforza already plays perfectly; the roadmap is about the real
+**Claim:** Pefforza plays 545 of 546 game-line moves perfectly; the
+roadmap is about making that independent of the CPU and about the real
 world.
 
 **Visual:** four-step roadmap and a final takeaway.
@@ -225,6 +228,6 @@ world.
 - Real webcam photos as regression fixtures; automatic re-localization when
   the camera moves.
 - Off-book coverage for games joined midway; fastest wins past the book.
-- Perfect play in the browser demo; ONNX export of the network.
+- The real engine in the browser demo; ONNX export of the network.
 - Closing: the main value is verifiable integration, not a single
   algorithm.

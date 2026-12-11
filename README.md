@@ -5,7 +5,7 @@
 <h1 align="center">Pefforza 4</h1>
 
 <p align="center">
-  <strong>Connect Four powered by perfect play, computer vision, and voice interaction.</strong>
+  <strong>Connect Four with an exact opening book and solver, computer vision, and voice interaction.</strong>
 </p>
 
 <p align="center">
@@ -33,16 +33,19 @@ hardware in a terminal or Pygame GUI.
 
 ## Features
 
-- **Perfect play** - the `impossible` tier combines an exact opening book
-  (every position it can reach up to ply 17, generated offline by a native
-  solver) with an exact solver, and is graded move by move against an
-  independent oracle: 100% of its moves keep the game-theoretic outcome.
+- **Near-perfect play** - the `impossible` tier combines an exact opening
+  book (every position it can reach up to ply 17, generated offline by a
+  native solver) with an exact solver under a 3 s budget, and is graded move
+  by move against an exact oracle: 545 of 546 game-line moves keep the
+  game-theoretic outcome ([details](#how-strong-is-each-tier)).
 - **Five AI levels** - random, a 1-ply heuristic, bitboard alpha-beta, the
-  perfect tier, and a convolutional network distilled from exact solver
-  labels.
+  book + solver tier, and a convolutional network distilled from exact
+  solver labels.
 - **Computer vision** - automatic board localization from the lattice of
   holes, HSV classification that adapts to the room's lighting, and a
-  validator that never lets a misread (a hand, a falling token) reach the AI.
+  validator that rejects readings breaking gravity, turn order or the game
+  history (a hand, a falling token). So far vision is tested on rendered
+  scenes only: the repository holds no real camera footage yet.
 - **Voice interaction** - non-blocking, fail-soft commentary via `pyttsx3`
   automatically disables itself if audio is unavailable.
 - **Three play modes** - terminal CLI, Pygame GUI, or an AR assistant for a
@@ -102,32 +105,49 @@ The opponent is selectable via `--difficulty`:
 | `easy` | random | Picks any legal column |
 | `medium` | 1-ply heuristic | Win-if-you-can, block-if-you-must, prefer center |
 | `hard` (default) | bitboard alpha-beta depth 8 | Same heuristic as the matrix baseline, an order of magnitude faster |
-| `impossible` | opening book + exact solver (~3s) | Perfect: book moves up to ply 17, then every move proven; tactically-safe fallback only for off-book positions it cannot prove |
+| `impossible` | opening book + exact solver (~3s) | Exact book moves up to ply 17; past the book, a proven move when the proof fits the 3 s budget, otherwise a tactically-safe fallback (one-ply safety only) |
 | `neural` | CNN distilled from exact solver labels | The network's own judgment, no search |
 
 ### How strong is each tier?
 
-Every tier graded against the exact oracle - 729 positions with the native
-solver's score for every column - by
-`python -m pefforza.agent.evaluate --oracle --difficulty <tier>`. A move is
-*value-preserving* if it keeps the game-theoretic outcome (won stays won,
-drawn stays drawn) and *exactly optimal* if it also wins fastest or loses
-slowest. "Game lines" are the 546 positions from games the graded side plays
-perfectly; "all" adds off-book positions from two noisy players.
+Every tier is graded move by move against an exact oracle: 729 positions
+(`pefforza/agent/data/oracle_positions.json`) with the native solver's score
+for every column. A move is *value-preserving* if it keeps the
+game-theoretic outcome (won stays won, drawn stays drawn) and *exactly
+optimal* if it also wins fastest or loses slowest. *Game lines* (n = 546)
+come from games in which the graded side plays perfectly; *random*
+positions (n = 183) come from two noisy players and are mostly off-book.
 
-| Tier | Value-preserving (game lines) | Value-preserving (all) | Exactly optimal (all) |
+| Tier | Value-preserving, game lines | Value-preserving, random | Exactly optimal, game lines |
 |---|---:|---:|---:|
-| `impossible` | **100%** | 98.4% | 89.7% |
-| `neural` | 96.3% | 95.5% | 87.5% |
-| `hard` | 90.8% | 90.5% | 78.2% |
-| `medium` | 77.5% | 79.1% | 56.5% |
-| `easy` | 65.6% | 66.1% | 30.0% |
+| `impossible` | 545/546 = 99.8% (99.0-100) | 170/183 = 92.9% (88.2-95.8) | 509/546 = 93.2% (90.8-95.0) |
+| `neural`[^leak] | 526/546 = 96.3% (94.4-97.6) | 170/183 = 92.9% (88.2-95.8) | 490/546 = 89.7% (86.9-92.0) |
+| `hard` | 496/546 = 90.8% (88.1-93.0) | 164/183 = 89.6% (84.4-93.3) | 431/546 = 78.9% (75.3-82.1) |
+| `medium` | 423/546 = 77.5% (73.8-80.8) | 153/183 = 83.6% (77.6-88.3) | 296/546 = 54.2% (50.0-58.3) |
+| `easy` | 358/546 = 65.6% (61.5-69.4) | 116/183 = 63.4% (56.2-70.0) | 181/546 = 33.2% (29.3-37.2) |
 
-The distilled network plays without any search, yet ranks between `hard`
-and `impossible`: head to head it draws `hard` with either color, wins
-200/200 games against the previous checkpoint (PPO against a random
-opponent, which scored 59.7% / 61.0% / 31.3%) and never loses to depth-4
-minimax. Details: [search engine notes](https://github.com/tzii/Pefforza_4/blob/main/docs/search_engine.md).
+Brackets are 95% Wilson confidence intervals. Each cell is reproduced by
+`python -m pefforza.agent.evaluate --oracle --difficulty <tier> --oracle-source line`
+(or `random`); measured 2026-12-11 on a Ryzen 5 5600X, Windows 11,
+Python 3.13 (`easy` and `medium` with the default seed 0).
+
+`impossible` is not perfect yet. Past its book it proves a move only when
+the proof fits the 3 s budget, so its result depends on the CPU: its one
+game-line miss, `444443333147667773`, needs a 4.3 s proof on the machine
+above, so it plays the tactically-safe fallback and loses a won game. Its
+random-position misses are off-book positions, the kind it meets when it
+joins a game in progress (for example on a physical board).
+
+`neural` plays from the network alone, without search. Head-to-head
+matches say little about it: every tier except `easy` and `medium` is
+deterministic and openings are not randomized, so a "100-game" match is two
+distinct games, one per color. It draws `hard` with both colors.
+
+[^leak]: Not a held-out measurement: 395 of the 729 oracle positions (340
+    game-line, 55 random) also appear, up to mirroring, in the 308k-position
+    set the bundled network was trained on.
+
+Details: [search engine notes](https://github.com/tzii/Pefforza_4/blob/main/docs/search_engine.md).
 
 ### Terminal
 

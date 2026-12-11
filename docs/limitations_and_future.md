@@ -36,27 +36,34 @@ limits, the improvement roadmap, and a glossary of project terms.
    AI can reach *when it plays from the first move*. If it joins a game in
    progress (e.g. a physical board where someone else played the opening),
    shallow positions may be unprovable within the budget and the move is
-   the tactically-safe fallback - 97-98% value-preserving on the oracle's
-   off-book positions rather than 100%.
-2. **Fastest win past the book**: the solver past ply 17 is weak (win /
+   the tactically-safe fallback: 170 of the oracle's 183 random positions
+   (92.9%, 95% CI 88.2-95.8%) keep their value.
+2. **CPU-dependent proofs on game lines too**: past the book a move is
+   proven only when the proof fits the 3 s budget. One of the oracle's 546
+   game-line positions (`444443333147667773`) needs 4.3 s on a Ryzen 5
+   5600X, so the tier plays the fallback there and loses a won game; slower
+   machines can miss more.
+3. **Fastest win past the book**: the solver past ply 17 is weak (win /
    draw / loss), so it always keeps a won game won but does not always pick
    the quickest win (about 73% exactly optimal there).
-3. **Vision is tested on rendered scenes**: localization and lighting
+4. **Vision is tested on rendered scenes**: localization and lighting
    adaptation are verified on synthetic boards under perspective, clutter
    and dim light, but the repository has no real webcam photos yet (the
    test suite picks them up automatically once added to
    `tests/fixtures/vision/`).
-4. **Localization assumptions**: automatic calibration expects a blue frame
+5. **Localization assumptions**: automatic calibration expects a blue frame
    with at least ~85% of its holes visible; heavy occlusion or an unusual
    board color needs the manual four-click calibration.
-5. **Camera or board movement**: the perspective matrix is fixed after
+6. **Camera or board movement**: the perspective matrix is fixed after
    calibration; if the camera or board moves, restart the assistant to
    recalibrate.
-6. **Neural tier is an imitation**: the CNN is distilled from exact solver
+7. **Neural tier is an imitation**: the CNN is distilled from exact solver
    labels and is far stronger than the old PPO policy, but it is not perfect
    (see the README for its oracle score) and is deliberately not wrapped by
    the tactical safety net, so it shows what the network itself learned.
-7. **Model start-up**: importing Stable-Baselines3/PyTorch for the `neural`
+   Its oracle score is not held out: 395 of the 729 oracle positions are in
+   its training set.
+8. **Model start-up**: importing Stable-Baselines3/PyTorch for the `neural`
    tier adds about 1-2 s at start.
 
 ---
@@ -74,7 +81,7 @@ limits, the improvement roadmap, and a glossary of project terms.
 
 Done since the previous roadmap: automatic color calibration (lighting
 adaptation), automatic board-corner detection, solver-taught neural
-training, and perfect opening play.
+training, and an exact opening book.
 
 ---
 
