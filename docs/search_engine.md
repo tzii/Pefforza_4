@@ -153,9 +153,10 @@ Measured 2026-12-11 on a Ryzen 5 5600X (Windows 11, Python 3.13). The one
 miss, `444443333147667773`, is a won position whose proof takes 4.3-4.5 s
 from a cold transposition table on that machine: the 3 s budget expires and
 the fallback (column 6) loses, where column 7 wins. Past the book the result
-therefore depends on CPU speed: on GitHub's CI runners the same position
-was proven in time on an Intel Xeon Platinum 8573C (546/546) and missed on
-an AMD EPYC 7763. On the 183 random positions it was value-preserving on
+therefore depends on CPU speed and even on the run: on GitHub's CI
+runners, four runs of the same engine code proved this position in time
+twice (546/546) and missed it twice (545/546), once on the same CPU model
+that had proven it. On the 183 random positions it was value-preserving on
 166 to 170 of 183 in five runs on the Ryzen (`--oracle-source random`);
 the count varies with how many proofs finish in time. Past the book the solver is weak (win / draw /
 loss), so a proven won position stays won but not always by the fastest
