@@ -51,4 +51,45 @@ def percentile(values: Sequence[float], q: float) -> float:
     return ordered[rank - 1]
 
 
-__all__ = ["Z95", "percentile", "wilson", "zero_failure_bound"]
+def _binomial_cdf(n: int, p: float) -> list[float]:
+    """``cdf[k] = P(B <= k)`` for ``B ~ Binomial(n, p)``, 0 < p < 1, in log space."""
+    log_p, log_q = math.log(p), math.log1p(-p)
+    log_n = math.lgamma(n + 1)
+    total, cdf = 0.0, []
+    for k in range(n + 1):
+        total += math.exp(
+            log_n - math.lgamma(k + 1) - math.lgamma(n - k + 1) + k * log_p + (n - k) * log_q
+        )
+        cdf.append(min(total, 1.0))
+    return cdf
+
+
+def percentile_ci(
+    values: Sequence[float], q: float, confidence: float = 0.95
+) -> tuple[float | None, float | None]:
+    """Distribution-free confidence interval for the ``q``-th percentile.
+
+    The exact order-statistic interval: the number of samples below the true
+    percentile is Binomial(n, q/100), so the interval runs from the l-th to
+    the u-th smallest value, with l and u its two-sided quantiles. No shape
+    is assumed, which suits heavy-tailed timings. A bound is None when the
+    sample is too small to give one (a p99 from 183 moves has no upper bound).
+    """
+    if not values:
+        raise ValueError("no values")
+    if not 0 < q < 100:
+        raise ValueError("q must be in (0, 100)")
+    ordered = sorted(values)
+    n = len(ordered)
+    tail = (1 - confidence) / 2
+    cdf = _binomial_cdf(n, q / 100)
+    # P(x_(j) <= true percentile) = P(B >= j) = 1 - cdf[j - 1].
+    lower = max((j for j in range(1, n + 1) if cdf[j - 1] <= tail), default=None)
+    upper = next((j for j in range(1, n + 1) if cdf[j - 1] >= 1 - tail), None)
+    return (
+        None if lower is None else ordered[lower - 1],
+        None if upper is None else ordered[upper - 1],
+    )
+
+
+__all__ = ["Z95", "percentile", "percentile_ci", "wilson", "zero_failure_bound"]

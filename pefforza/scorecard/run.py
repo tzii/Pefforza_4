@@ -217,7 +217,8 @@ def _oracle_metrics(profile: Profile) -> dict[str, dict[str, object]]:
                     "deterministic": False,
                 }
                 metrics[f"{prefix}.decisions"] = {"kind": "info", "value": sources}
-                for name, metric in latency([m.seconds for m in graded.moves]).items():
+                seconds = [m.seconds for m in graded.moves]
+                for name, metric in latency(seconds, budget=profile.impossible_budget).items():
                     metrics[f"{prefix}.{name}"] = metric
     return metrics
 

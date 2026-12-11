@@ -9,8 +9,12 @@ Rules, per metric kind:
   A different sample size means the dataset changed: shown, not judged.
 * ``count`` (lower is better) - deterministic counts may not grow; clock-
   dependent ones are judged on the same machine with a noise allowance.
-* ``seconds`` - judged on the same machine only: more than 25% and 50 ms
-  slower fails.
+* ``seconds`` - a timing with a ``limit`` (the maximum move time, limited
+  by the move budget) fails above 110% of it, on any machine. A timing with
+  a 95% interval (latency percentiles) is judged on the same machine only
+  and fails above the baseline's upper bound. Other timings are not judged:
+  two CI runs of the same code on the same CPU model differ by over 25% at
+  p99, so a fixed tolerance mostly reports noise.
 * ``info`` - reported when it changes, never judged.
 
 A metric that disappears counts as a regression: removing a measurement
@@ -71,6 +75,8 @@ def _judge(base: Metric, head: Metric, same_machine: bool) -> tuple[str, str]:
         if not head.get("value"):
             return REGRESSION, "check fails"
         return (OK, "") if base.get("value") else (BETTER, "check now passes")
+    if kind == "seconds":
+        return _judge_seconds(base, head, same_machine)
     deterministic = bool(base.get("deterministic", True) and head.get("deterministic", True))
     if not deterministic and not same_machine:
         return NOT_JUDGED, "depends on CPU speed; different machine"
@@ -97,14 +103,32 @@ def _judge(base: Metric, head: Metric, same_machine: bool) -> tuple[str, str]:
         if deterministic or h > b + 2 * math.sqrt(b) + 1:
             return REGRESSION, ""
         return OK, "within run-to-run noise"
-    if kind == "seconds":
-        if not same_machine:
-            return NOT_JUDGED, "different machine"
-        b, h = base["value"], head["value"]
-        if h > 1.25 * b and h - b > 0.05:
-            return REGRESSION, ""
-        return (BETTER, "") if h < 0.8 * b else (OK, "")
     return NOT_JUDGED, f"unknown kind {kind!r}"
+
+
+# The maximum move time may exceed the budget by this factor: the search
+# notices the deadline between nodes, never exactly on it.
+LIMIT_SLACK = 1.10
+
+
+def _judge_seconds(base: Metric, head: Metric, same_machine: bool) -> tuple[str, str]:
+    h = head["value"]
+    limit = head.get("limit")
+    if limit is not None:
+        if h > LIMIT_SLACK * limit:
+            return REGRESSION, f"above the {limit:g} s budget"
+        return OK, f"within the {limit:g} s budget"
+    if not same_machine:
+        return NOT_JUDGED, "different machine"
+    interval = base.get("ci95")
+    if interval is None:
+        return NOT_JUDGED, "no interval in the baseline"
+    lower, upper = interval
+    if upper is not None and h > upper:
+        return REGRESSION, "above the baseline's 95% interval"
+    if lower is not None and h < lower:
+        return BETTER, "below the baseline's 95% interval"
+    return OK, ""
 
 
 def compare(base: dict[str, Any], head: dict[str, Any]) -> list[Row]:
@@ -145,7 +169,11 @@ def format_value(metric: Metric | None) -> str:
     if kind == "check":
         return "pass" if value else "FAIL"
     if kind == "seconds":
-        return f"{value:.3f} s"
+        interval = metric.get("ci95")
+        if interval is None:
+            return f"{value:.3f} s"
+        lo, hi = ("?" if v is None else f"{v:.3f}" for v in interval)
+        return f"{value:.3f} s ({lo}-{hi})"
     if kind == "info":
         text = str(value)
         return text if len(text) <= 60 else text[:57] + "..."
