@@ -126,7 +126,7 @@ positions (n = 183) come from two noisy players and are mostly off-book.
 | `medium` | 423/546 = 77.5% (73.8-80.8%) | 153/183 = 83.6% (77.6-88.3%) | 296/546 = 54.2% (50.0-58.3%) |
 | `easy` | 358/546 = 65.6% (61.5-69.4%) | 116/183 = 63.4% (56.2-70.0%) | 181/546 = 33.2% (29.3-37.2%) |
 
-Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `f3a5957e32` on INTEL(R) XEON(R) PLATINUM 8573C (Linux, Python 3.12.16, GitHub Actions), 2026-12-11.
+Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `27fe4ea502` on AMD EPYC 9V74 80-Core Processor (Linux, Python 3.12.16, GitHub Actions), 2026-12-11.
 
 On that machine, with a 3 s budget per move, 0 of its 546 game-line moves came from the budget fallback and 74 of its 183 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
 <!-- scorecard:strength:end -->

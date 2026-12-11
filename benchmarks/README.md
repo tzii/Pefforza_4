@@ -59,10 +59,11 @@ says how little that pins down: its upper bound is the slowest move. With
 
 A changed sample size means the dataset changed: it is shown, not judged.
 
-`ubuntu-latest` is not one machine. Two consecutive runs with identical
-engine code landed on an AMD EPYC 7763 and an Intel Xeon Platinum 8573C,
-and `impossible` proved one more game-line position in time on the Xeon. So a
-clock-dependent metric is often *not judged*: only the deterministic ones -
+`ubuntu-latest` is not one machine. Four runs with identical engine code
+landed on three CPU models (AMD EPYC 7763, AMD EPYC 9V74, Intel Xeon
+Platinum 8573C), and `impossible`'s game-line result was 546/546 in two of
+them and 545/546 in the other two - once on the same CPU model as a
+546/546 run. So a clock-dependent metric is often *not judged*: only the deterministic ones -
 every other tier, every check, and `impossible` whenever no move fell back -
 are guaranteed a verdict on every pull request. That gap closes when
 `impossible`'s correctness stops depending on the clock.
