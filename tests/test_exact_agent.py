@@ -11,8 +11,11 @@ from __future__ import annotations
 
 import random
 
+import pytest
+
 from pefforza.agent.difficulty import (
     EXACT_SOLVE_MIN_PLIES,
+    ExactAgent,
     build_opponent,
     exact_agent,
 )
@@ -68,11 +71,12 @@ class _ScriptedRootSolver(PerfectSolver):
     ``script`` maps a root column to the value the child search should
     report (from the child's perspective) or the string "timeout". Deeper
     searches would defeat the purpose, so every root child resolves
-    immediately; no real timing is involved.
+    immediately; no real timing is involved. It overrides the pure-Python
+    search, so it forces that backend.
     """
 
     def __init__(self, root: BitPosition, script: dict[int, int | str]) -> None:
-        super().__init__(table_size_bits=8)
+        super().__init__(table_size_bits=8, backend="python")
         self._children = {root.played(c).key: c for c in root.legal_columns(center_first=False)}
         self._script = script
 
@@ -248,9 +252,11 @@ def test_opening_probe_still_proves_cheap_shallow_positions(monkeypatch):
     proven move, not the fallback - "proven-optimal whenever the proof
     fits" includes sub-floor positions (PR5 review finding). The probe
     budget is raised via monkeypatch so the assertion is structural, not
-    a race against CI hardware."""
+    a race against CI hardware. The probe applies to the pure-Python search
+    only, so this forces it."""
     import pefforza.agent.difficulty as difficulty_module
 
+    monkeypatch.setenv("PEFFORZA_PURE_PYTHON", "1")
     sequence = [3, 4, 1, 4, 3, 0, 2, 1, 1, 5, 1, 5, 6]
     pos = BitPosition.from_moves(sequence)
     assert pos.moves < EXACT_SOLVE_MIN_PLIES
@@ -262,6 +268,27 @@ def test_opening_probe_still_proves_cheap_shallow_positions(monkeypatch):
     monkeypatch.setattr(difficulty_module, "OPENING_PROBE_BUDGET", 2.0)
     agent = exact_agent(time_budget=30.0)  # full budget irrelevant: probe path
     assert agent(board, pos.to_move, list(range(COLS))) == expected.move
+
+
+def test_compiled_search_gets_the_full_budget_below_the_floor(monkeypatch):
+    """With the C search there is no probe: shallow off-book positions get
+    the whole budget, because it proves most of them in time."""
+    pytest.importorskip("pefforza._csolver")
+    monkeypatch.delenv("PEFFORZA_PURE_PYTHON", raising=False)
+    agent = ExactAgent(time_budget=1.25, book=None)
+    assert agent.solver.backend == "c"
+    budgets: list[float] = []
+    real = agent.solver.solve_root
+
+    def spy(position: BitPosition, *, time_budget: float = 3.0):
+        budgets.append(time_budget)
+        return real(position, time_budget=time_budget)
+
+    monkeypatch.setattr(agent.solver, "solve_root", spy)
+    pos = BitPosition.from_moves([3, 3, 2])
+    assert pos.moves < EXACT_SOLVE_MIN_PLIES
+    agent(pos.to_board(), pos.to_move, list(range(COLS)))
+    assert budgets == [1.25]
 
 
 def test_impossible_floor_constant_covers_the_deep_opening():

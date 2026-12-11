@@ -45,6 +45,7 @@ After `pip install -e .` (or a wheel install) the console scripts are on the
 |:---|:---|:---|:---|
 | `PEFFORZA_TTS_BACKEND` | Environment variable | empty (use `pyttsx3`) | `null` forces the silent `NullBackend`. |
 | `SDL_VIDEODRIVER` | Environment variable | platform default | `dummy` runs Pygame headless (used by the tests). |
+| `PEFFORZA_PURE_PYTHON` | Environment variable | empty (compiled search when built) | `1` forces the pure-Python search, the compiled core's reference (slower; `impossible` then probes plies below 14 for 50 ms only). |
 | `ROWS`, `COLS`, `WIN_LENGTH` | [constants.py](../pefforza/constants.py) | `6`, `7`, `4` | Board geometry; code-only. |
 | `DEFAULT_MODEL_PATH` | [constants.py](../pefforza/constants.py) | `pefforza/agent/models/notebook_model.zip` | Bundled neural checkpoint. |
 | `IMPOSSIBLE_TIME_BUDGET` | [difficulty.py](../pefforza/agent/difficulty.py) | `3.0` s | Solver budget past the opening book. |

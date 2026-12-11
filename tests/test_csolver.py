@@ -1,0 +1,201 @@
+"""The compiled search core (``pefforza._csolver``) against the Python reference.
+
+The C search is a port of ``PerfectSolver._negamax``: with the same table
+size it must visit exactly the same nodes and return exactly the same
+values, so every comparison below checks node counts as well as scores.
+
+Without a C compiler the extension is not built and these tests skip; CI
+sets ``PEFFORZA_REQUIRE_CSOLVER=1`` so a missing extension fails there
+instead of skipping.
+"""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+
+import pytest
+
+from pefforza.agent.oracle import DEFAULT_HELDOUT_PATH, load_oracle_positions
+from pefforza.agent.search import BitPosition, PerfectSearchTimeoutError, PerfectSolver
+from pefforza.agent.search import perfect as perfect_module
+from pefforza.agent.search.perfect import c_solver_available, resolve_backend
+
+if os.environ.get("PEFFORZA_REQUIRE_CSOLVER") == "1":
+    from pefforza import _csolver
+else:
+    _csolver = pytest.importorskip("pefforza._csolver")
+
+
+def _positions(source: str, *, plies: range, step: int) -> list[BitPosition]:
+    path = DEFAULT_HELDOUT_PATH if source == "heldout" else None
+    items = load_oracle_positions(path) if path else load_oracle_positions()
+    out = []
+    for item in items:
+        if item.ply in plies:
+            pos = BitPosition.from_moves(item.moves)
+            if not pos.previous_player_won:
+                out.append(pos)
+    return out[::step]
+
+
+# An oracle position at ply 20: not terminal, no immediate win, a real search.
+MIDGAME = BitPosition.from_moves([3, 1, 1, 3, 3, 4, 3, 4, 3, 3, 4, 4, 6, 1, 4, 2, 4, 6, 2, 2])
+
+
+def _pair(bits: int) -> tuple[PerfectSolver, PerfectSolver]:
+    return PerfectSolver(bits, backend="python"), PerfectSolver(bits, backend="c")
+
+
+# ----------------------------------------------------------- same search
+
+
+@pytest.mark.parametrize("bits", [10, 16])  # 2^10 entries: constant collisions
+def test_same_scores_and_nodes_as_the_python_search(bits):
+    positions = _positions("oracle", plies=range(20, 42), step=7)
+    positions += _positions("heldout", plies=range(24, 31), step=30)
+    assert len(positions) >= 30
+    for pos in positions:
+        python, c = _pair(bits)
+        for weak in (True, False):
+            expected, got = python.solve(pos, weak=weak), c.solve(pos, weak=weak)
+            assert (got.score, got.nodes) == (expected.score, expected.nodes), pos
+        # The table now holds the same entries: the root hint agrees too.
+        assert c._root_hint(pos) == python._root_hint(pos)
+
+
+def test_same_analysis_and_root_decisions():
+    for pos in _positions("oracle", plies=range(24, 42), step=15):
+        python, c = _pair(14)
+        assert c.analyze(pos) == python.analyze(pos)
+        python, c = _pair(14)
+        expected = python.solve_root(pos, time_budget=60)
+        got = c.solve_root(pos, time_budget=60)
+        assert (got.move, got.outcome, got.proven, got.nodes) == (
+            expected.move,
+            expected.outcome,
+            expected.proven,
+            expected.nodes,
+        )
+
+
+def test_node_limit_matches_the_python_search():
+    # solve_root's interleaved rounds stop each root move after a node
+    # allowance; identical node counts above show the limit is honoured, and
+    # here the raw call reports it.
+    pos = BitPosition.empty()
+    core = _csolver.Solver(12)
+    status, value, nodes = core.negamax(pos.current, pos.mask, pos.moves, -1, 1, 500)
+    assert (status, value, nodes) == (_csolver.STATUS_NODE_LIMIT, 0, 501)
+    assert core.get(pos.canonical_key) is None  # an aborted search stores nothing
+
+
+def test_status_codes_match_the_python_side():
+    assert _csolver.STATUS_OK == 0
+    assert _csolver.STATUS_NODE_LIMIT == perfect_module._STATUS_NODE_LIMIT
+    assert _csolver.STATUS_TIMEOUT == perfect_module._STATUS_TIMEOUT
+
+
+# ------------------------------------------------------------- deadlines
+
+
+def test_an_expired_deadline_stops_at_once():
+    pos = BitPosition.empty()
+    core = _csolver.Solver(12)
+    assert core.negamax(pos.current, pos.mask, 0, -1, 1, 0, 0.0) == (
+        _csolver.STATUS_TIMEOUT,
+        0,
+        1,
+    )
+
+
+def test_the_deadline_bounds_a_hard_search():
+    solver = PerfectSolver(16, backend="c")
+    start = time.perf_counter()
+    with pytest.raises(PerfectSearchTimeoutError):
+        solver.solve(BitPosition.empty(), weak=True, time_budget=0.2)
+    assert time.perf_counter() - start < 1.0
+    # solve_root turns the timeout into a tactically-safe fallback.
+    result = solver.solve_root(BitPosition.empty(), time_budget=0.2)
+    assert (result.outcome, result.proven, result.move) == ("fallback", False, 3)
+
+
+def test_the_search_releases_the_gil_and_refuses_reentry():
+    solver = _csolver.Solver(16)
+    pos = BitPosition.empty()
+    done = threading.Event()
+    result: list[tuple[int, int, int]] = []
+
+    def search() -> None:
+        result.append(solver.negamax(pos.current, pos.mask, 0, -1, 1, 0, 1.0))
+        done.set()
+
+    thread = threading.Thread(target=search)
+    thread.start()
+    refused = False
+    while not done.is_set():  # this loop only runs because the GIL is free
+        try:
+            solver.clear()
+        except RuntimeError:
+            refused = True
+            break
+        time.sleep(0.001)
+    thread.join()
+    assert refused
+    assert result[0][0] == _csolver.STATUS_TIMEOUT
+
+
+# ------------------------------------------------------------ the module
+
+
+def test_table_access_and_validation():
+    core = _csolver.Solver(10)
+    assert core.table_size_bits == 10
+    pos = MIDGAME
+    status, value, _nodes = core.negamax(pos.current, pos.mask, pos.moves, -1, 1)
+    assert status == _csolver.STATUS_OK
+    entry = core.get(pos.canonical_key)
+    assert entry is not None and entry[0] == value and entry[1] in (0, 1, 2)
+    core.clear()
+    assert core.get(pos.canonical_key) is None
+    with pytest.raises(ValueError, match="valid"):
+        core.negamax(1, 0, 0, -1, 1)  # a stone outside the mask
+    with pytest.raises(ValueError, match="valid"):
+        core.negamax(0, 1, 2, -1, 1)  # mask with one stone, moves = 2
+    with pytest.raises(ValueError, match="alpha"):
+        core.negamax(0, 0, 0, 1, 1)
+    with pytest.raises(ValueError, match="table_size_bits"):
+        _csolver.Solver(3)
+    with pytest.raises(RuntimeError, match="initialized"):
+        _csolver.Solver.__new__(_csolver.Solver).get(0)
+
+
+def test_backend_selection(monkeypatch):
+    monkeypatch.delenv("PEFFORZA_PURE_PYTHON", raising=False)
+    assert c_solver_available()
+    assert resolve_backend("auto") == "c"
+    assert PerfectSolver().backend == "c"
+    assert PerfectSolver(backend="python").backend == "python"
+    monkeypatch.setenv("PEFFORZA_PURE_PYTHON", "1")
+    assert resolve_backend() == "python"
+    monkeypatch.setenv("PEFFORZA_PURE_PYTHON", "0")
+    assert resolve_backend() == "c"
+    with pytest.raises(ValueError, match="backend"):
+        resolve_backend("fortran")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="size_bits"):
+        PerfectSolver(3, backend="c")
+    monkeypatch.setattr(perfect_module, "_csolver", None)
+    assert not c_solver_available()
+    assert resolve_backend("auto") == "python"
+    with pytest.raises(RuntimeError, match="not built"):
+        resolve_backend("c")
+
+
+def test_clear_cache_on_both_backends():
+    pos = MIDGAME
+    for solver in _pair(12):
+        solver.solve(pos, weak=True)
+        assert solver._table_get(pos.canonical_key) is not None
+        solver.clear_cache()
+        assert solver._table_get(pos.canonical_key) is None

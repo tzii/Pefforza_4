@@ -52,9 +52,24 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
 - `impossible` logs every move whose proof did not finish within the
   budget (INFO: `impossible: no proof within ... s at ply ...; playing the
   tactically-safe fallback, column ...`).
+- **Compiled search core.** The exact solver's search runs in a C extension
+  (`pefforza._csolver`), a port of the Python search that visits exactly
+  the same nodes and returns the same values, several hundred times faster
+  (`scripts/check_csolver.py` prints both timings). Releases ship prebuilt
+  wheels for CPython 3.10-3.13 on Linux (x86_64, aarch64), Windows (x64)
+  and macOS (arm64, x86_64), each checked against the Python search before
+  publishing. Building from source without a C compiler still works, on the
+  pure-Python search; `PEFFORZA_PURE_PYTHON=1` forces it. The search
+  releases the GIL. The scorecard records the backend
+  (`meta.solver_backend`) and does not compare timings across backends.
 
 ### Changed
 
+- With the compiled core, `impossible` gives every off-book position its
+  full move budget; the 50 ms probe below ply 14 remains only on the
+  pure-Python search.
+- Wheels are now platform-specific (`pefforza-X.Y.Z-cp3XX-...whl`) instead
+  of `py3-none-any`; the sdist builds the extension when it can.
 - `neural` is no longer graded on the oracle, because its network was
   trained on part of it; the README's strength table drops its row and the
   held-out table reports it instead. The scorecard declares the

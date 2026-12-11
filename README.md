@@ -35,8 +35,9 @@ hardware in a terminal or Pygame GUI.
 
 - **Near-perfect play** - the `impossible` tier combines an exact opening
   book (every position it can reach up to ply 17, generated offline by a
-  native solver) with an exact solver under a 3 s budget, and is graded move
-  by move against an exact oracle ([measured results](#how-strong-is-each-tier)).
+  native solver) with an exact solver, compiled to C, under a 3 s budget,
+  and is graded move by move against an exact oracle
+  ([measured results](#how-strong-is-each-tier)).
 - **Five AI levels** - random, a 1-ply heuristic, bitboard alpha-beta, the
   book + solver tier, and a convolutional network distilled from exact
   solver labels.
@@ -77,7 +78,7 @@ Plain requirements files work too: `pip install -r requirements-dev.txt`
   - `constants.py`, `rules.py` — board geometry and pure game logic (no heavy deps).
   - `cli/` — entrypoints (`play_cli`, `play_gui`, `play_physical`).
   - `agent/difficulty.py` — the difficulty tier registry.
-  - `agent/search/` — bitboards, the `hard` alpha-beta engine, the exact solver and the opening book.
+  - `agent/search/` — bitboards, the `hard` alpha-beta engine, the exact solver and the opening book; `_csolver.c` — the exact solver's search compiled to C (optional extension, same nodes and values as the Python search).
   - `agent/oracle.py` — exact-oracle grading of any agent.
   - `agent/data/` — the opening book, the oracle set, the held-out set and the neural training set's canonical keys; `agent/models/` — the neural checkpoint.
   - `scorecard/` — `python -m pefforza.scorecard`: every measured claim, compared and rendered into this README; `scorecard/ground-truth/` — datasets from outside the project, each with its license and checksum.
@@ -93,8 +94,12 @@ Plain requirements files work too: `pip install -r requirements-dev.txt`
 ## Requirements
 
 - Python 3.10 – 3.13
-- No C/C++ toolchain needed. Stable-Baselines3 pulls in PyTorch; CPU is enough
-  for inference and small-scale training.
+- No C/C++ toolchain needed to install a release: its wheels include the
+  compiled solver. A source checkout builds it when a C compiler is present
+  and otherwise falls back to the slower pure-Python search
+  ([details](https://github.com/tzii/Pefforza_4/blob/main/docs/development_and_ops.md#prerequisites)).
+  Stable-Baselines3 pulls in PyTorch; CPU is enough for inference and
+  small-scale training.
 
 ## Play
 

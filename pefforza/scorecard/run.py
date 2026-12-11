@@ -24,6 +24,7 @@ from pefforza.agent.oracle import (
     load_oracle_positions,
 )
 from pefforza.agent.search.book import DEFAULT_BOOK_PATH
+from pefforza.agent.search.perfect import resolve_backend
 from pefforza.constants import DEFAULT_MODEL_PATH
 from pefforza.scorecard.grading import Grading, grade, instrumented_impossible, latency, rate
 from pefforza.scorecard.heldout import default_heldout, leakage_metrics
@@ -324,6 +325,9 @@ def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
             "machine": machine_info(),
             "started_utc": started.isoformat(timespec="seconds"),
             "duration_seconds": round(time.perf_counter() - clock, 1),
+            # "c" (compiled core) or "python"; timings from different backends
+            # are not comparable, like timings from different machines.
+            "solver_backend": resolve_backend("auto"),
             "native_solver": NATIVE_SOLVER,
             "retired": RETIRED,
             "data": {

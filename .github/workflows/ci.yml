@@ -55,6 +55,12 @@ jobs:
           python -m pip install -r requirements-dev.txt
           python -m pip install -e .
 
+      # The C search core is optional at install time (pure Python without a
+      # compiler), but every CI runner has a compiler: a missing extension
+      # here is a build bug.
+      - name: Compiled solver is built
+        run: python -c "from pefforza.agent.search.perfect import c_solver_available; assert c_solver_available()"
+
       - name: Ruff (lint)
         run: python -m ruff check .
 
@@ -71,6 +77,11 @@ jobs:
           PEFFORZA_TTS_BACKEND: "null"
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
+          # tests/test_csolver.py fails instead of skipping without the extension.
+          PEFFORZA_REQUIRE_CSOLVER: "1"
+          # One leg runs everything else on the pure-Python search, the
+          # fallback for installs without the extension.
+          PEFFORZA_PURE_PYTHON: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.10' && '1' || '' }}
 
   # Scorecard: every measured claim, re-measured on every pull request on the
   # CI runner (the slowest supported machine). The job summary shows the
@@ -104,6 +115,7 @@ jobs:
           python -m pip install --upgrade pip wheel
           python -m pip install -r requirements-dev.txt
           python -m pip install -e .
+          python -c "from pefforza.agent.search.perfect import c_solver_available; assert c_solver_available()"
 
       - name: README strength table matches the committed scorecard
         run: python -m pefforza.scorecard render README.md --scorecard benchmarks/scorecard.json --check
@@ -169,7 +181,7 @@ jobs:
             echo "::error::CHANGELOG.md has no dated '## [$version] - YYYY-MM-DD' section"
             exit 1
           fi
-          ls dist/pefforza-$version.tar.gz dist/pefforza-$version-py3-none-any.whl
+          ls dist/pefforza-$version.tar.gz dist/pefforza-$version-*.whl
 
       - name: Install wheel into a clean venv
         run: |
@@ -188,6 +200,7 @@ jobs:
           "$venv/pefforza-gui" --help
           "$venv/pefforza-physical" --help
           "$venv/python" -c "import pefforza, pathlib; assert 'site-packages' in pathlib.Path(pefforza.__file__).parts, pefforza.__file__"
+          "$venv/python" "$GITHUB_WORKSPACE/scripts/check_csolver.py"
           "$venv/python" -c "from pefforza.constants import DEFAULT_MODEL_PATH; assert DEFAULT_MODEL_PATH.is_file(), DEFAULT_MODEL_PATH"
           "$venv/python" -c "from pefforza.agent.search import default_book; book = default_book(); assert book is not None and len(book) > 100000"
           "$venv/python" -c "from pefforza.scorecard.tromp import load_tromp; assert len(load_tromp()) == 67557"
@@ -195,3 +208,44 @@ jobs:
           "$venv/python" -m pefforza.agent.evaluate --oracle --oracle-set heldout --oracle-stride 30 --difficulty medium
           "$venv/python" -m pefforza.agent.evaluate --oracle --difficulty medium --oracle-source random
           "$venv/python" -m pefforza.scorecard --profile smoke --out smoke-scorecard.json
+
+  # Prebuilt wheels with the compiled solver, built exactly as the Release
+  # workflow builds them (cibuildwheel, configured in pyproject.toml), here
+  # for one Python version per OS. Each wheel is installed without its heavy
+  # dependencies (the search needs only NumPy) and checked against the
+  # pure-Python search: same scores, same node counts.
+  wheels:
+    name: Wheel with compiled solver (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Build the wheel
+        uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
+        env:
+          CIBW_BUILD: cp312-*
+          CIBW_ARCHS: native
+        with:
+          output-dir: wheelhouse
+
+      - name: Install it and check the compiled solver
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m venv wheel-check
+          if [ -x wheel-check/bin/python ]; then py=wheel-check/bin/python; else py=wheel-check/Scripts/python.exe; fi
+          "$py" -m pip install --upgrade pip
+          "$py" -m pip install --no-deps --no-index --only-binary :all: --find-links "$GITHUB_WORKSPACE/wheelhouse" pefforza
+          "$py" -m pip install "numpy>=1.26,<3"
+          "$py" "$GITHUB_WORKSPACE/scripts/check_csolver.py"

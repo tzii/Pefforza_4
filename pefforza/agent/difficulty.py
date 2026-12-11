@@ -37,13 +37,14 @@ HARD_BITBOARD_DEPTH = 8
 # Time budget of the exact-solver `impossible` backend.
 IMPOSSIBLE_TIME_BUDGET = 3.0
 
-# Below this many played tokens a *full* budget is never spent: shallow
-# positions almost never fit an interactive weak solve in pure Python, so the
-# tier only probes cheaply and falls back fast. The probe is deliberately not
-# a bypass: rare shallow positions *are* provable in milliseconds (the PR5
-# benchmark documents a 13-ply weak solve at 0.03s), and "proven-optimal
-# whenever the proof fits" must stay true for them too. Above the threshold
-# the budget itself bounds the response time.
+# With the pure-Python search, a *full* budget is never spent below this many
+# played tokens: shallow positions almost never fit an interactive weak solve
+# in pure Python, so the tier only probes cheaply and falls back fast. The
+# probe is deliberately not a bypass: rare shallow positions *are* provable in
+# milliseconds (the PR5 benchmark documents a 13-ply weak solve at 0.03s),
+# and "proven-optimal whenever the proof fits" must stay true for them too.
+# The compiled search (pefforza._csolver) proves most of them within the
+# budget, so with it the full budget applies at every ply.
 EXACT_SOLVE_MIN_PLIES = 14
 OPENING_PROBE_BUDGET = 0.05
 
@@ -111,7 +112,9 @@ class ExactAgent:
             if entry is not None and entry.move in valid:
                 return self._decide(entry.move, "book", None, start)
         budget = (
-            self.time_budget if position.moves >= EXACT_SOLVE_MIN_PLIES else OPENING_PROBE_BUDGET
+            self.time_budget
+            if self.solver.backend == "c" or position.moves >= EXACT_SOLVE_MIN_PLIES
+            else OPENING_PROBE_BUDGET
         )
         result = self.solver.solve_root(position, time_budget=budget)
         move = result.move if result.move in valid else valid[0]

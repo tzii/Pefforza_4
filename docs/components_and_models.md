@@ -19,6 +19,7 @@ game.
 | [pefforza/agent/difficulty.py](../pefforza/agent/difficulty.py) | File | Difficulty registry | Maps tier names to agent factories. |
 | [pefforza/agent/minimax.py](../pefforza/agent/minimax.py) | File | Matrix negamax baseline + safety net | Correctness reference for the bitboard engines. |
 | [pefforza/agent/search/](../pefforza/agent/search/) | Folder | Bitboard engines | `BitPosition`, the `hard` alpha-beta engine, `PerfectSolver`, `OpeningBook`. |
+| [pefforza/_csolver.c](../pefforza/_csolver.c) | File | Compiled search core | Optional C extension `pefforza._csolver`: the exact solver's search, same nodes and values as the Python reference. |
 | [pefforza/agent/oracle.py](../pefforza/agent/oracle.py) | File | Exact oracle evaluation | Grades any agent move by move against solver scores. |
 | `pefforza/agent/data/` | Folder | Bundled data | `opening_book.xz` (533k positions), `oracle_positions.json` (729 positions), `heldout_positions.json` (3,000 held-out positions), `neural_training_keys.xz` (canonical keys of the 308k-position neural training set). |
 | [pefforza/agent/networks.py](../pefforza/agent/networks.py) | File | Neural network trunk | `Connect4CNN`, an SB3 features extractor. |
@@ -101,7 +102,10 @@ game.
 * `BitboardSearchAgent`: depth-8 alpha-beta with a transposition table, the
   `hard` tier, pinned to the matrix baseline by differential tests.
 * `PerfectSolver`: exact win/draw/loss solver; `solve_root` proves root
-  moves in interleaved rounds under a time budget.
+  moves in interleaved rounds under a time budget. Its search runs on the
+  compiled core `pefforza._csolver` ([pefforza/_csolver.c](../pefforza/_csolver.c),
+  a port of the Python search that visits the same nodes) when the
+  extension is built, else in pure Python.
 * `OpeningBook`: strongly optimal moves for every position the AI can reach
   up to ply 17, keyed by symmetry-canonical bitboard keys.
 * `tactical_safety_net(agent)`: wraps an agent so it always takes an

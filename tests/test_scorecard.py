@@ -166,8 +166,9 @@ def test_exact_agent_records_book_proof_and_fallback(caplog):
     agent(board, late.to_move, [c for c, s in enumerate(late.scores) if s is not None])
     assert agent.last_decision is not None and agent.last_decision.source == "proven"
 
-    # Off book (no book) and below the proof floor: a 50 ms probe, then fallback.
-    bookless = ExactAgent(time_budget=5.0, book=None)
+    # Off book (no book), the empty board is not provable in 50 ms on either
+    # backend: the agent falls back to the tactically-safe move.
+    bookless = ExactAgent(time_budget=0.05, book=None)
     assert not caplog.records  # book and proof moves are not logged
     bookless(BitPosition.empty().to_board(), 1, list(range(7)))
     assert bookless.last_decision is not None and bookless.last_decision.source == "fallback"
@@ -284,6 +285,18 @@ def test_clock_dependent_rate_is_judged_on_the_same_machine_only():
     assert _status(base, noisy) == OK
     assert _status(base, worse) == REGRESSION
     assert _status(base, _card({"m": _rate(500, 546, False)}, fingerprint="m2")) == NOT_JUDGED
+
+
+def test_timings_from_another_search_backend_are_not_judged():
+    base = _card({"m": _rate(540, 546, deterministic=False)})
+    base["meta"]["solver_backend"] = "python"
+    head = _card({"m": _rate(500, 546, deterministic=False)})
+    head["meta"]["solver_backend"] = "c"
+    assert _status(base, head) == NOT_JUDGED
+    head["meta"]["solver_backend"] = "python"
+    assert _status(base, head) == REGRESSION
+    head["meta"]["solver_backend"] = "c"
+    assert "c solver" in to_markdown(base, head, [])
 
 
 def test_changed_sample_and_profile_are_not_judged():

@@ -8,7 +8,7 @@ backs its strongest tier with an exact opening book plus an exact solver.
 | Tier | Engine |
 |---|---|
 | `hard` | `BitboardSearchAgent`, depth-8 alpha-beta with the legacy heuristic |
-| `impossible` | `OpeningBook` up to ply 17, then `PerfectSolver.solve_root` (~3 s) |
+| `impossible` | `OpeningBook` up to ply 17, then `PerfectSolver.solve_root` (~3 s) on the compiled search core |
 
 ## Matrix baseline
 
@@ -62,11 +62,13 @@ fallback, as long as the loss takes more than one ply to land. Every
 fallback is logged at INFO level with the budget, the ply and the column
 played, and `ExactAgent.last_decision` records it for the scorecard.
 
-Below `EXACT_SOLVE_MIN_PLIES` (14) the tier does not spend the full
-budget: shallow positions almost never fit an interactive weak solve, so
-they are only probed with `OPENING_PROBE_BUDGET` (50 ms) - deliberately
-not a bypass, because rare shallow positions are provable in milliseconds
-and "proven-optimal whenever the proof fits" must hold for them too.
+With the pure-Python search (see [the compiled core](#compiled-search-core)
+for when that is used), positions below `EXACT_SOLVE_MIN_PLIES` (14) do not
+get the full budget: shallow positions almost never fit a weak solve in
+Python, so they are only probed with `OPENING_PROBE_BUDGET` (50 ms) -
+deliberately not a bypass, because rare shallow positions are provable in
+milliseconds and "proven-optimal whenever the proof fits" must hold for
+them too. With the compiled core every position gets the full budget.
 
 The benchmark data behind this design
 (`python scripts/benchmark_search.py --skip-solver` off, agent-like config
@@ -81,13 +83,10 @@ printed per row):
 - the empty board answers via the fallback (center column) within the
   budget, meeting the "interactive from move one" requirement.
 
-Native-backend decision: a C++/pybind11 solver (or the public 8-ply
-opening databases) would push proven-optimal play into the deep opening.
-The anytime tier is already interactive, but the fallback can still
-squander winnable positions (one-ply safety only), so the native backend
-stays on the roadmap; an exact oracle - the solver itself on deep
-positions, or an opening database - is the right tool to measure how much
-that actually costs in strength.
+Native-backend decision (historical): a compiled solver would push
+proven-optimal play into the deep opening, so it stayed on the roadmap
+until the exact oracle and the scorecard could measure what the fallback
+costs. It is now the [compiled search core](#compiled-search-core).
 
 ## Opening book and interleaved proofs (PR8)
 
@@ -130,6 +129,43 @@ stays bounded. The slowest game-line proof in the oracle set dropped from
 that takes 4.3-4.5 s (see below). Off-book "random" positions can get slower (one went from
 9.7 s to 32.7 s unbudgeted), which only matters when the AI joins a game in
 progress; the budget still bounds the response time.
+
+## Compiled search core
+
+Correctness past the book should not depend on how fast the CPU is, so the
+search itself is compiled: `pefforza._csolver` (`pefforza/_csolver.c`, a
+CPython extension built by `setup.py`) is a line-for-line port of
+`PerfectSolver._negamax` and its transposition table - the same move
+generation, the same move ordering (a stable sort, transposition hint
+first), the same packed table entries and replacement. With the same table
+size it visits exactly the same nodes and returns exactly the same values,
+so the Python method stays the readable reference and every difference is a
+bug:
+
+- `tests/test_csolver.py` compares scores *and node counts* with the Python
+  search on oracle and held-out positions (with a 2^10-entry table, where
+  collisions are constant, and with 2^16), and checks the same `analyze` and
+  `solve_root` decisions, node limits, deadlines and table access;
+- `scripts/check_csolver.py` runs the same comparison against an installed
+  package. CI builds wheels on Linux, Windows and macOS and runs it on each;
+  the release workflow runs it on every wheel it publishes (CPython
+  3.10-3.13; Linux x86_64 and aarch64, Windows x64, macOS arm64 and x86_64).
+
+`PerfectSolver(backend="auto")`, the default, uses the extension when it is
+importable. The extension is optional at install time: from a source
+checkout without a C compiler, `pip install` still succeeds and the engine
+uses the Python search (slower; `impossible` then falls back to the 50 ms
+opening probe above). `PEFFORZA_PURE_PYTHON=1` forces the Python search -
+one CI leg runs the whole test suite that way - and `backend="c"` raises
+instead of falling back. The search releases the GIL, so the GUI and the
+physical assistant's `--watch` loop keep running while it thinks; the
+deadline is checked every 1,024 nodes, and a finished proof is kept even if
+it lands just after the deadline.
+
+The scorecard records the backend it ran on (`meta.solver_backend`) and
+does not compare timings across backends, as it does not across machines.
+`python scripts/check_csolver.py --stride 1` prints both backends' time on
+the oracle's positions from ply 22 on.
 
 ## Measuring perfect play: the exact oracle
 

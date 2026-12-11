@@ -44,6 +44,7 @@ sono nel `PATH`; gli script nella root funzionano da un checkout dei sorgenti.
 | Impostazione | Dove | Default | Descrizione |
 |:---|:---|:---|:---|
 | `PEFFORZA_TTS_BACKEND` | Variabile d'ambiente | vuota (usa `pyttsx3`) | `null` forza il `NullBackend` silenzioso. |
+| `PEFFORZA_PURE_PYTHON` | Variabile d'ambiente | vuota (ricerca compilata se presente) | `1` forza la ricerca in Python puro, il riferimento del nucleo compilato (più lenta; `impossible` sonda allora i ply sotto il 14 per soli 50 ms). |
 | `SDL_VIDEODRIVER` | Variabile d'ambiente | default di piattaforma | `dummy` esegue Pygame senza finestra (usato dai test). |
 | `ROWS`, `COLS`, `WIN_LENGTH` | [constants.py](../../pefforza/constants.py) | `6`, `7`, `4` | Geometria del tabellone; solo da codice. |
 | `DEFAULT_MODEL_PATH` | [constants.py](../../pefforza/constants.py) | `pefforza/agent/models/notebook_model.zip` | Checkpoint neurale incluso. |

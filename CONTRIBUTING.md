@@ -11,6 +11,14 @@ source .venv/bin/activate      # macOS / Linux
 pip install -e ".[dev]"
 ```
 
+With a C compiler available, the install also builds the solver's C
+extension (`pefforza/_csolver.c`); without one everything still works on
+the slower pure-Python search, and `tests/test_csolver.py` skips (CI sets
+`PEFFORZA_REQUIRE_CSOLVER=1`, so there it fails instead). Rebuild after
+editing the C file with `pip install -e .`. The C search is a port of
+`PerfectSolver._negamax`: change both together, since the tests require
+the same node counts and values from each.
+
 ## Workflow
 
 1. Branch from `main`.
@@ -90,7 +98,9 @@ ships.
    `git tag vX.Y.Z && git push origin vX.Y.Z`. If the date in the changelog
    is not the tag date, fix it first.
 3. The `Release` workflow checks that the tag, the version and the changelog
-   agree, builds and verifies the distributions, publishes to PyPI through
+   agree, builds the sdist and the prebuilt wheels with the compiled solver
+   (cibuildwheel, configured in `pyproject.toml`), checks every wheel's
+   compiled search against the Python one, publishes to PyPI through
    Trusted Publishing, and creates the GitHub release from the changelog
    section. (One-time PyPI setup: add a pending trusted publisher for project
    `pefforza`, owner `tzii`, repository `Pefforza_4`, workflow `release.yml`,
