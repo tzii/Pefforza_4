@@ -20,7 +20,7 @@ game.
 | [pefforza/agent/minimax.py](../pefforza/agent/minimax.py) | File | Matrix negamax baseline + safety net | Correctness reference for the bitboard engines. |
 | [pefforza/agent/search/](../pefforza/agent/search/) | Folder | Bitboard engines | `BitPosition`, the `hard` alpha-beta engine, `PerfectSolver`, `OpeningBook`. |
 | [pefforza/agent/oracle.py](../pefforza/agent/oracle.py) | File | Exact oracle evaluation | Grades any agent move by move against solver scores. |
-| `pefforza/agent/data/` | Folder | Bundled data | `opening_book.xz` (533k positions), `oracle_positions.json` (729 positions). |
+| `pefforza/agent/data/` | Folder | Bundled data | `opening_book.xz` (533k positions), `oracle_positions.json` (729 positions), `heldout_positions.json` (3,000 held-out positions), `neural_training_keys.xz` (canonical keys of the 308k-position neural training set). |
 | [pefforza/agent/networks.py](../pefforza/agent/networks.py) | File | Neural network trunk | `Connect4CNN`, an SB3 features extractor. |
 | [pefforza/agent/train.py](../pefforza/agent/train.py) | File | Training | Solver distillation and PPO (both colors, selectable opponent). |
 | [pefforza/agent/evaluate.py](../pefforza/agent/evaluate.py) | File | Headless evaluation | Matches between agents, oracle grading, tier comparison. |

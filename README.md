@@ -79,7 +79,7 @@ Plain requirements files work too: `pip install -r requirements-dev.txt`
   - `agent/difficulty.py` — the difficulty tier registry.
   - `agent/search/` — bitboards, the `hard` alpha-beta engine, the exact solver and the opening book.
   - `agent/oracle.py` — exact-oracle grading of any agent.
-  - `agent/data/` — the opening book and the oracle set; `agent/models/` — the neural checkpoint.
+  - `agent/data/` — the opening book, the oracle set, the held-out set and the neural training set's canonical keys; `agent/models/` — the neural checkpoint.
   - `scorecard/` — `python -m pefforza.scorecard`: every measured claim, compared and rendered into this README; `scorecard/ground-truth/` — datasets from outside the project, each with its license and checksum.
   - `agent/networks.py`, `agent/train.py` — CNN policy, solver distillation and PPO.
   - `envs/connect4_env.py` — Gymnasium environment.
@@ -122,7 +122,6 @@ positions (n = 183) come from two noisy players and are mostly off-book.
 | Tier | Value-preserving, game lines | Value-preserving, random | Exactly optimal, game lines |
 |---|---:|---:|---:|
 | `impossible` | 546/546 = 100% (99.3-100%) | 171/183 = 93.4% (88.9-96.2%) | 510/546 = 93.4% (91.0-95.2%) |
-| `neural`[^leak] | 526/546 = 96.3% (94.4-97.6%) | 170/183 = 92.9% (88.2-95.8%) | 490/546 = 89.7% (86.9-92.0%) |
 | `hard` | 496/546 = 90.8% (88.1-93.0%) | 164/183 = 89.6% (84.4-93.3%) | 431/546 = 78.9% (75.3-82.1%) |
 | `medium` | 423/546 = 77.5% (73.8-80.8%) | 153/183 = 83.6% (77.6-88.3%) | 296/546 = 54.2% (50.0-58.3%) |
 | `easy` | 358/546 = 65.6% (61.5-69.4%) | 116/183 = 63.4% (56.2-70.0%) | 181/546 = 33.2% (29.3-37.2%) |
@@ -151,9 +150,22 @@ matches say little about it: every tier except `easy` and `medium` is
 deterministic and openings are not randomized, so a "100-game" match is two
 distinct games, one per color. It draws `hard` with both colors.
 
-[^leak]: Not a held-out measurement: 395 of the 729 oracle positions (340
-    game-line, 55 random) also appear, up to mirroring, in the 308k-position
-    set the bundled network was trained on.
+#### Held-out positions
+
+The oracle's game lines run through the opening book, and the network was
+trained on part of the oracle, so neither measures play the engine has not
+seen before. The held-out set
+([`pefforza/agent/data/heldout_positions.json`](https://github.com/tzii/Pefforza_4/blob/main/pefforza/agent/data/heldout_positions.json),
+built by [`scripts/build_heldout_set.py`](https://github.com/tzii/Pefforza_4/blob/main/scripts/build_heldout_set.py))
+does: off-book mid-game positions scored by the same native solver, none of
+which - up to mirroring - is a book position, one book move after a book
+position, in the network's training set or in the oracle. The scorecard
+proves that again on every run, and fails if the book, the oracle, the
+network or its training set changes without the held-out set being rebuilt.
+
+<!-- scorecard:heldout:begin -->
+Not measured by this scorecard.
+<!-- scorecard:heldout:end -->
 
 #### Checked against data from outside the project
 

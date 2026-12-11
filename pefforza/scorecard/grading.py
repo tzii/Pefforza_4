@@ -18,7 +18,7 @@ from pefforza.agent.evaluate import Agent
 from pefforza.agent.minimax import tactical_safety_net
 from pefforza.agent.oracle import OraclePosition
 from pefforza.rules import Board, available_columns
-from pefforza.scorecard.stats import percentile, percentile_ci, wilson
+from pefforza.scorecard.stats import percentile, percentile_ci, wilson, zero_failure_bound
 
 
 def moves_text(position: OraclePosition) -> str:
@@ -110,11 +110,16 @@ def grade(agent: Agent, positions: Iterable[OraclePosition]) -> Grading:
 
 
 def rate(k: int, n: int, *, deterministic: bool = True) -> dict[str, object]:
-    """A rate metric: count, sample size, value and 95% Wilson interval."""
+    """A rate metric: count, sample size, value and 95% Wilson interval.
+
+    With no failure (``k == n``) it also carries ``failure_upper95``, the
+    exact one-sided 95% upper bound on the failure rate, 1 - 0.05^(1/n)
+    (about 3/n): what "no mistakes in n positions" actually supports.
+    """
     if n == 0:
         return {"kind": "rate", "k": 0, "n": 0, "value": None, "ci95": None, "better": "higher"}
     lo, hi = wilson(k, n)
-    return {
+    metric: dict[str, object] = {
         "kind": "rate",
         "k": k,
         "n": n,
@@ -123,6 +128,9 @@ def rate(k: int, n: int, *, deterministic: bool = True) -> dict[str, object]:
         "better": "higher",
         "deterministic": deterministic,
     }
+    if k == n:
+        metric["failure_upper95"] = round(zero_failure_bound(n), 6)
+    return metric
 
 
 def seconds_metric(

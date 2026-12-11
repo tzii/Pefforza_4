@@ -38,7 +38,8 @@ script, il checkpoint incluso e l'opening book.
 | [test_oracle.py](../../tests/test_oracle.py) | Oracolo esatto | Insieme ben formato, **ogni mossa del book esattamente ottimale** contro punteggi indipendenti, `impossible` perfetto sul finale, CLI. |
 | [test_tromp.py](../../tests/test_tromp.py) | Verità esterna | I checksum dei dataset sono imposti (un file modificato viene rifiutato), il decoder `.Z` fa il giro completo e rifiuta flussi corrotti, il parsing delle righe rifiuta pedine sospese e posizioni già vinte, le 67.557 posizioni di Tromp sono esattamente l'insieme generato dalle regole di Pefforza, il book concorda con ogni etichetta che copre, e un valore sbagliato del book o una dimostrazione sbagliata vengono contati. |
 | [test_pons.py](../../tests/test_pons.py) | Verità esterna | I set di Pons sono fissati tramite checksum e non inclusi; il parsing delle sequenze di mosse rifiuta partite illegali o già finite; il download viene verificato, messo in cache, riscaricato se la cache è corrotta e rifiutato se i byte differiscono (contro un server HTTP locale, senza internet); le metriche per set contano le dimostrazioni esatte, sbagliate e non completate (su set sintetici, perché i file reali non possono essere ridistribuiti). |
-| [test_scorecard.py](../../tests/test_scorecard.py) | Scorecard | Intervalli di Wilson, perft contro OEIS A212693, provenienza delle mosse di `impossible`, ogni regola di confronto (deterministica, dipendente dal clock, metriche rimosse), generazione del README e `--check`, la CLI da capo a fondo. |
+| [test_scorecard.py](../../tests/test_scorecard.py) | Scorecard | Intervalli di Wilson, perft contro OEIS A212693, provenienza delle mosse di `impossible`, ogni regola di confronto (deterministica, dipendente dal clock, metriche rimosse e ritirate), generazione del README e `--check`, la CLI da capo a fondo. |
+| [test_heldout.py](../../tests/test_heldout.py) | Controllo di leakage | Nessuna posizione held-out, a meno di simmetria speculare, sta sulle linee del book, nel training set della rete o nell'oracolo, e il set registra book, oracolo, training set e modello inclusi; ogni tipo di sovrapposizione, un riferimento non aggiornato e una rete riaddestrata vengono tutti rilevati; il formato del file delle chiavi di training; `evaluate --oracle-set heldout`. |
 | [test_blocks_threats.py](../../tests/test_blocks_threats.py) | Sicurezza tattica | `medium`, `hard` e `impossible` bloccano sempre un tris o prendono una vittoria immediata. |
 | [test_difficulty.py](../../tests/test_difficulty.py), [test_evaluate.py](../../tests/test_evaluate.py), [test_full_game_sim.py](../../tests/test_full_game_sim.py) | Livelli e harness | Registro, ripieghi, partite simulate complete. |
 | [test_train.py](../../tests/test_train.py) | Pipeline neurale | Forme della CNN, target del teacher, la distillazione impara, salvataggio/caricamento, wrapper a due colori, PPO di prova. |
@@ -73,15 +74,21 @@ senza modifiche in `pefforza/scorecard/ground-truth/uci-connect-4/` con la
 nota di licenza CC BY 4.0 e il checksum), solver esatto e book confrontati
 con i sei set di benchmark di Pascal Pons (scaricati al primo utilizzo e
 verificati con checksum fissati, perché non possono essere ridistribuiti),
-ogni livello sull'oracolo (con
-dimensione del campione, intervalli di Wilson al 95%, le posizioni che ogni
-livello sbaglia e, per `impossible`, quante mosse vengono dal book, da una
-dimostrazione completata, dal ripiego a budget scaduto o dalla safety net,
-più i percentili di latenza), insieme a comando, commit git, macchina e
-checksum dei dati. La CI la esegue su ogni pull request, la mostra accanto
-alla baseline versionata `benchmarks/scorecard.json` e fallisce a ogni
-regressione; le tabelle di forza e di verità esterna del README sono
-generate da quel file
+ogni livello tranne `neural` sull'oracolo e ogni livello sul set held-out
+(con dimensione del campione, intervalli di Wilson al 95%, le posizioni che
+ogni livello sbaglia e, per `impossible`, quante mosse vengono dal book, da
+una dimostrazione completata, dal ripiego a budget scaduto o dalla safety
+net, più i percentili di latenza), insieme a comando, commit git, macchina
+e checksum dei dati. Il set held-out
+(`pefforza/agent/data/heldout_positions.json`, 3.000 posizioni di
+mediogioco fuori dal book) viene verificato a ogni esecuzione: nessuna sua
+posizione, a meno di simmetria speculare, sta sulle linee del book, nel
+training set della rete o nell'oracolo. `neural` viene valutato solo lì,
+perché la sua rete è stata addestrata su parte dell'oracolo. La CI esegue
+la scorecard su ogni pull request, la mostra accanto alla baseline
+versionata `benchmarks/scorecard.json` e fallisce a ogni regressione; le
+tabelle di forza, held-out e di verità esterna del README sono generate da
+quel file
 (`python -m pefforza.scorecard render README.md`). Regole e procedura di
 aggiornamento: [benchmarks/README.md](../../benchmarks/README.md) (in
 inglese).

@@ -65,10 +65,10 @@ limits, the improvement roadmap, and a glossary of project terms.
    recalibrate.
 7. **Neural tier is an imitation**: the CNN is distilled from exact solver
    labels and is far stronger than the old PPO policy, but it is not perfect
-   (see the README for its oracle score) and is deliberately not wrapped by
-   the tactical safety net, so it shows what the network itself learned.
-   Its oracle score is not held out: 395 of the 729 oracle positions are in
-   its training set.
+   (see the README for its score on the held-out set) and is deliberately
+   not wrapped by the tactical safety net, so it shows what the network
+   itself learned. It is not graded on the oracle, part of which it was
+   trained on: the held-out set shares no position with its training set.
 8. **Model start-up**: importing Stable-Baselines3/PyTorch for the `neural`
    tier adds about 1-2 s at start.
 

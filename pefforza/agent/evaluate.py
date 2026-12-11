@@ -248,12 +248,31 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Grade every move against the exact oracle set instead of playing matches.",
     )
     p.add_argument(
+        "--oracle-set",
+        choices=("oracle", "heldout"),
+        default="oracle",
+        help="--oracle only: grade on the oracle set (default) or on the held-out set, "
+        "which is disjoint from the opening book's lines and the neural training set.",
+    )
+    p.add_argument(
         "--oracle-source",
         choices=("all", "line", "random"),
         default="all",
-        help="--oracle only: restrict to one population of the set (default: all).",
+        help="--oracle only: restrict the oracle set to one population (default: all).",
     )
-    return p.parse_args(argv)
+    p.add_argument(
+        "--oracle-stride",
+        type=int,
+        default=1,
+        help="--oracle only: grade every n-th position, as the scorecard's samples do "
+        "(default: 1, every position).",
+    )
+    args = p.parse_args(argv)
+    if args.oracle_stride < 1:
+        p.error("--oracle-stride must be at least 1")
+    if args.oracle_set == "heldout" and args.oracle_source != "all":
+        p.error("--oracle-source applies to the oracle set only")
+    return args
 
 
 def _build_opponent(args: argparse.Namespace, primary: Agent) -> Agent | None:
@@ -307,12 +326,23 @@ def main(argv: list[str] | None = None) -> int:
     agent, name = built
 
     if args.oracle:
-        from pefforza.agent.oracle import load_oracle_positions, oracle_evaluate
+        from pefforza.agent.oracle import (
+            DEFAULT_HELDOUT_PATH,
+            load_oracle_positions,
+            oracle_evaluate,
+        )
 
-        positions = load_oracle_positions()
-        if args.oracle_source != "all":
-            positions = [p for p in positions if p.source == args.oracle_source]
-        print(f"Grading {name} on {len(positions)} oracle positions ({args.oracle_source})...")
+        if args.oracle_set == "heldout":
+            positions = load_oracle_positions(DEFAULT_HELDOUT_PATH)
+            label = "held-out"
+        else:
+            positions = load_oracle_positions()
+            if args.oracle_source != "all":
+                positions = [p for p in positions if p.source == args.oracle_source]
+            label = f"oracle ({args.oracle_source})"
+        positions = positions[:: args.oracle_stride]
+        every = "" if args.oracle_stride == 1 else f", every {args.oracle_stride}"
+        print(f"Grading {name} on {len(positions)} {label} positions{every}...")
         print(oracle_evaluate(agent, positions))
         return 0
 

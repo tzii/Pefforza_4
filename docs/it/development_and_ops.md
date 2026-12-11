@@ -145,13 +145,22 @@ giallo, l'umano il rosso):
 2. Distillare: `python -m pefforza.agent.train --teacher teacher.npz
    --epochs 12 --out candidato.zip`; opzionalmente fare fine-tuning con PPO
    tramite `--init`.
-3. Confrontarlo con l'oracolo e in partite dirette prima di sostituire
-   `pefforza/agent/models/notebook_model.zip`:
+3. Confrontarlo sul set held-out e in partite dirette prima di sostituire
+   `pefforza/agent/models/notebook_model.zip` (non sull'oracolo: la rete
+   inclusa è stata addestrata su una sua parte):
    ```bash
-   python -m pefforza.agent.evaluate --oracle --model candidato.zip
+   python -m pefforza.agent.evaluate --oracle --oracle-set heldout --model candidato.zip
    python -m pefforza.agent.evaluate --model candidato.zip --opponent model \
        --opponent-model pefforza/agent/models/notebook_model.zip --games 200
    ```
+   Il set held-out è disgiunto solo dall'insieme di addestramento della rete
+   inclusa. Se il candidato ha imparato da altri dati teacher, alcune
+   posizioni held-out potrebbero esserci dentro: rigenerare le chiavi di
+   addestramento
+   (`python scripts/build_training_keys.py --teacher teacher.npz --model candidato.zip`)
+   e il set held-out (`scripts/build_heldout_set.py`) prima di fidarsi del
+   punteggio. Dopo la sostituzione, `tests/test_heldout.py` fallisce finché
+   entrambi non sono rigenerati per il nuovo modello.
 
 ### Foto reali della webcam per i test di regressione
 

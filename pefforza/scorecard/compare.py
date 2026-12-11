@@ -18,7 +18,9 @@ Rules, per metric kind:
 * ``info`` - reported when it changes, never judged.
 
 A metric that disappears counts as a regression: removing a measurement
-must not hide one.
+must not hide one. The only exception is a metric the new scorecard
+declares retired (``meta.retired``: name prefix -> reason, from
+``pefforza.scorecard.run.RETIRED``); it is reported with its reason.
 """
 
 from __future__ import annotations
@@ -29,13 +31,14 @@ from typing import Any
 
 Metric = dict[str, Any]
 
-OK, BETTER, REGRESSION, NEW, NOT_JUDGED, CHANGED = (
+OK, BETTER, REGRESSION, NEW, NOT_JUDGED, CHANGED, RETIRED = (
     "ok",
     "better",
     "regression",
     "new",
     "not judged",
     "changed",
+    "retired",
 )
 _LABEL = {
     OK: "ok",
@@ -44,6 +47,7 @@ _LABEL = {
     NEW: "new",
     NOT_JUDGED: "not judged",
     CHANGED: "changed",
+    RETIRED: "retired",
 }
 
 
@@ -147,9 +151,15 @@ def compare(base: dict[str, Any], head: dict[str, Any]) -> list[Row]:
             continue
         status, note = _judge(base_metric, head_metric, same_machine)
         rows.append(Row(name, base_metric, head_metric, status, note))
+    retired: dict[str, str] = head.get("meta", {}).get("retired", {}) or {}
     for name, base_metric in base_metrics.items():
-        if name not in head_metrics:
+        if name in head_metrics:
+            continue
+        reason = next((why for prefix, why in retired.items() if name.startswith(prefix)), None)
+        if reason is None:
             rows.append(Row(name, base_metric, None, REGRESSION, "metric removed"))
+        else:
+            rows.append(Row(name, base_metric, None, RETIRED, reason))
     return rows
 
 
@@ -208,7 +218,8 @@ def to_markdown(base: dict[str, Any], head: dict[str, Any], rows: list[Row]) -> 
             if bad
             else "**No regressions.** "
             + ", ".join(
-                f"{sum(r.status == s for r in rows)} {s}" for s in (BETTER, OK, NEW, NOT_JUDGED)
+                f"{sum(r.status == s for r in rows)} {s}"
+                for s in (BETTER, OK, NEW, NOT_JUDGED, RETIRED)
             )
         ),
         "",

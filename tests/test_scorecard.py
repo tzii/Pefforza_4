@@ -19,6 +19,7 @@ from pefforza.scorecard.compare import (
     NOT_JUDGED,
     OK,
     REGRESSION,
+    RETIRED,
     compare,
     format_value,
     regressions,
@@ -38,11 +39,13 @@ from pefforza.scorecard.render import (
     END,
     RenderError,
     ground_truth_block,
+    heldout_block,
     markers,
     render_text,
     strength_block,
 )
 from pefforza.scorecard.run import PROFILES, _sha256, machine_info, run_scorecard
+from pefforza.scorecard.run import RETIRED as RETIRED_METRICS
 from pefforza.scorecard.stats import percentile, percentile_ci, wilson, zero_failure_bound
 
 # ------------------------------------------------------------------ stats
@@ -171,7 +174,14 @@ def test_rate_metric_shape():
     metric = rate(9, 10)
     assert metric["k"] == 9 and metric["n"] == 10 and metric["value"] == 0.9
     assert metric["deterministic"] is True
+    assert "failure_upper95" not in metric
     assert rate(0, 0)["value"] is None
+
+
+def test_a_perfect_rate_carries_its_failure_bound():
+    # Zero mistakes in 3,000 supports "under 1 in 1,000"; in 1,000, under 3.
+    assert rate(3000, 3000)["failure_upper95"] == pytest.approx(0.000998, abs=1e-6)
+    assert rate(1000, 1000)["failure_upper95"] == pytest.approx(0.002991, abs=1e-6)
 
 
 # ------------------------------------------------------------------- run
@@ -188,6 +198,8 @@ def test_smoke_scorecard_has_meta_and_metrics(smoke_card):
     assert meta["native_solver"]["commit"].startswith("d6ba50d")
     assert set(meta["data"]) == {
         "oracle_positions.json",
+        "heldout_positions.json",
+        "neural_training_keys.xz",
         "opening_book.xz",
         "notebook_model.zip",
         "uci-connect-4/connect+4.zip",
@@ -201,7 +213,24 @@ def test_smoke_scorecard_has_meta_and_metrics(smoke_card):
     assert "oracle.random.medium.exactly_optimal" in metrics
     assert metrics["tromp.positions_match_rules"]["value"] is True
     assert metrics["tromp.solver.wrong"]["value"] == 0
+    assert metrics["heldout.disjoint"]["value"] is True
+    assert metrics["heldout.impossible.value_preserving"]["n"] == 10  # every 300th
+    assert metrics["heldout.medium.sample"]["value"] == {"stride": 30, "of": 3000}
+    assert not any(key.startswith("oracle.line.neural.") for key in metrics)
+    assert meta["retired"] == RETIRED_METRICS
     json.dumps(smoke_card)  # serializable as written
+
+
+def test_full_profile_grades_neural_on_the_heldout_set_only():
+    full = PROFILES["full"]
+    assert "neural" not in full.tiers
+    assert dict(full.heldout_strides) == {
+        "impossible": 3,
+        "neural": 1,
+        "hard": 1,
+        "medium": 1,
+        "easy": 1,
+    }
 
 
 def test_machine_fingerprint_names_os_cpu_and_python():
@@ -306,6 +335,18 @@ def test_new_and_removed_metrics():
     assert [r.name for r in regressions(rows)] == ["old"]
 
 
+def test_a_declared_retirement_is_not_a_regression():
+    base = _card({"oracle.line.neural.value_preserving": _rate(9, 10), "other": _rate(1, 1)})
+    head = _card({})
+    head["meta"]["retired"] = {"oracle.line.neural.": "trained on it"}
+    rows = {r.name: r for r in compare(base, head)}
+    assert rows["oracle.line.neural.value_preserving"].status == RETIRED
+    assert rows["oracle.line.neural.value_preserving"].note == "trained on it"
+    assert rows["other"].status == REGRESSION  # retiring one prefix retires nothing else
+    text = to_markdown(base, head, list(rows.values()))
+    assert "| retired: trained on it |" in text
+
+
 def test_markdown_lists_regressions():
     base, head = _card({"m": _rate(9, 10)}), _card({"m": _rate(8, 10)})
     text = to_markdown(base, head, compare(base, head))
@@ -362,11 +403,35 @@ def test_ground_truth_block_without_tromp_metrics(smoke_card):
 def test_strength_block_reports_fallbacks_and_misses(smoke_card):
     block = strength_block(smoke_card)
     assert "`impossible`" in block and "`medium`" in block
-    assert "`neural`" not in block  # not measured by the smoke profile
+    assert "| `neural` |" not in block  # graded on the held-out set only
+    assert "`neural` is not in this table: 395 of the 729 oracle positions" in block
     assert "came from the budget fallback" in block
     card = copy.deepcopy(smoke_card)
     card["metrics"]["oracle.line.impossible.misses"]["value"] = ["4444"]
     assert "`4444`" in strength_block(card)
+    # An older scorecard's oracle grades of `neural` are never shown.
+    card["metrics"]["oracle.line.neural.value_preserving"] = rate(526, 546)
+    assert "| `neural` |" not in strength_block(card)
+
+
+def test_heldout_block(smoke_card):
+    block = heldout_block(smoke_card)
+    assert block.startswith("3,000 positions between plies 12 and 30")
+    assert "training set and the oracle: pass." in block
+    assert "| `impossible` | every 300th (10) |" in block
+    assert "| `medium` | every 30th (100) |" in block
+    assert "`impossible`: add `--oracle-stride 300`" in block
+    card = copy.deepcopy(smoke_card)
+    card["metrics"]["heldout.medium.sample"]["value"]["stride"] = 1
+    card["metrics"]["heldout.impossible.misses"]["value"] = ["44444444444444"]
+    card["metrics"]["heldout.medium.value_preserving"] = rate(3000, 3000)
+    block = heldout_block(card)
+    assert "| `medium` | all 3,000 |" in block
+    assert "lost the value: `44444444444444`." in block
+    assert "`medium` kept the value in all 3,000 positions" in block
+    assert "below 1.0 in 1,000 (one-sided 95%)" in block
+    del card["metrics"]["heldout.disjoint"]
+    assert heldout_block(card) == "Not measured by this scorecard."
 
 
 # ------------------------------------------------------------------- CLI

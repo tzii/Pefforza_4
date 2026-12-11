@@ -162,6 +162,21 @@ the count varies with how many proofs finish in time. Past the book the solver i
 loss), so a proven won position stays won but not always by the fastest
 route.
 
+The oracle's line positions follow the book wherever it has an answer, so
+they mostly measure the book. The held-out set
+(`pefforza/agent/data/heldout_positions.json`, `scripts/build_heldout_set.py`)
+measures the search instead: 3,000 mid-game positions from plies 12 to 30,
+none of which is a book position or one book move after one (nor in the
+oracle or the network's training set), with the native solver's score for
+every column. The scorecard grades `impossible` on every 3rd of them (about
+0.3 s each, most of it spent on the positions whose proof runs into the
+budget) and every other tier on all of them; the README's held-out table is
+generated from that run. One row alone:
+
+```bash
+python -m pefforza.agent.evaluate --oracle --oracle-set heldout --oracle-stride 3 --difficulty impossible
+```
+
 ## Reproducible benchmark
 
 Run:

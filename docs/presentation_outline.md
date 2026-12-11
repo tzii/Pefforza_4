@@ -134,9 +134,9 @@ opponent branches, ending at ply 17; the size: 533k positions in 950 KiB.
 **Claim:** an exact oracle grades every move of every tier.
 
 **Visual:** bar chart of value-preserving moves per tier on game lines:
-impossible 545 or 546 of 546 depending on the CPU, neural 96.3%, hard
-90.8%, medium 77.5%,
-easy 65.6% (n = 546 each; neural is not held out).
+impossible 545 or 546 of 546 depending on the CPU, hard 90.8%, medium
+77.5%, easy 65.6% (n = 546 each). `neural` is shown on the held-out set
+instead (README), since its network was trained on part of the oracle.
 
 **Speaker notes:**
 - 729 positions with the exact score of every column.
