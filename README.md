@@ -36,8 +36,7 @@ hardware in a terminal or Pygame GUI.
 - **Near-perfect play** - the `impossible` tier combines an exact opening
   book (every position it can reach up to ply 17, generated offline by a
   native solver) with an exact solver under a 3 s budget, and is graded move
-  by move against an exact oracle: 545 of 546 game-line moves keep the
-  game-theoretic outcome ([details](#how-strong-is-each-tier)).
+  by move against an exact oracle ([measured results](#how-strong-is-each-tier)).
 - **Five AI levels** - random, a 1-ply heuristic, bitboard alpha-beta, the
   book + solver tier, and a convolutional network distilled from exact
   solver labels.
@@ -118,25 +117,33 @@ optimal* if it also wins fastest or loses slowest. *Game lines* (n = 546)
 come from games in which the graded side plays perfectly; *random*
 positions (n = 183) come from two noisy players and are mostly off-book.
 
+<!-- scorecard:strength:begin -->
 | Tier | Value-preserving, game lines | Value-preserving, random | Exactly optimal, game lines |
 |---|---:|---:|---:|
-| `impossible` | 545/546 = 99.8% (99.0-100) | 170/183 = 92.9% (88.2-95.8) | 509/546 = 93.2% (90.8-95.0) |
-| `neural`[^leak] | 526/546 = 96.3% (94.4-97.6) | 170/183 = 92.9% (88.2-95.8) | 490/546 = 89.7% (86.9-92.0) |
-| `hard` | 496/546 = 90.8% (88.1-93.0) | 164/183 = 89.6% (84.4-93.3) | 431/546 = 78.9% (75.3-82.1) |
-| `medium` | 423/546 = 77.5% (73.8-80.8) | 153/183 = 83.6% (77.6-88.3) | 296/546 = 54.2% (50.0-58.3) |
-| `easy` | 358/546 = 65.6% (61.5-69.4) | 116/183 = 63.4% (56.2-70.0) | 181/546 = 33.2% (29.3-37.2) |
+| `impossible` | 545/546 = 99.8% (99.0-100%) | 166/183 = 90.7% (85.6-94.1%) | 510/546 = 93.4% (91.0-95.2%) |
+| `neural`[^leak] | 526/546 = 96.3% (94.4-97.6%) | 170/183 = 92.9% (88.2-95.8%) | 490/546 = 89.7% (86.9-92.0%) |
+| `hard` | 496/546 = 90.8% (88.1-93.0%) | 164/183 = 89.6% (84.4-93.3%) | 431/546 = 78.9% (75.3-82.1%) |
+| `medium` | 423/546 = 77.5% (73.8-80.8%) | 153/183 = 83.6% (77.6-88.3%) | 296/546 = 54.2% (50.0-58.3%) |
+| `easy` | 358/546 = 65.6% (61.5-69.4%) | 116/183 = 63.4% (56.2-70.0%) | 181/546 = 33.2% (29.3-37.2%) |
 
-Brackets are 95% Wilson confidence intervals. Each cell is reproduced by
+Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `16b172b5fd` on AMD Ryzen 5 5600X 6-Core Processor (Windows, Python 3.13.17), 2026-12-11.
+
+On that machine, with a 3 s budget per move, 2 of its 546 game-line moves came from the budget fallback and 80 of its 183 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: `444443333147667773`.
+<!-- scorecard:strength:end -->
+
+`python -m pefforza.scorecard` re-measures every number here (and more:
+decision sources, latency percentiles, positions where some move loses the
+value) and writes `scorecard.json`; one cell alone is reproduced by
 `python -m pefforza.agent.evaluate --oracle --difficulty <tier> --oracle-source line`
-(or `random`); measured 2026-12-11 on a Ryzen 5 5600X, Windows 11,
-Python 3.13 (`easy` and `medium` with the default seed 0).
+(or `random`; `easy` and `medium` use seed 0). CI re-runs the scorecard on
+every pull request and fails on any regression
+([how it works](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/README.md)).
 
 `impossible` is not perfect yet. Past its book it proves a move only when
-the proof fits the 3 s budget, so its result depends on the CPU: its one
-game-line miss, `444443333147667773`, needs a 4.3 s proof on the machine
-above, so it plays the tactically-safe fallback and loses a won game. Its
-random-position misses are off-book positions, the kind it meets when it
-joins a game in progress (for example on a physical board).
+the proof fits the 3 s budget, so how often it falls back to the
+tactically-safe move - and whether that loses a won game - depends on the
+CPU. Its random-position misses are off-book positions, the kind it meets
+when it joins a game in progress (for example on a physical board).
 
 `neural` plays from the network alone, without search. Head-to-head
 matches say little about it: every tier except `easy` and `medium` is

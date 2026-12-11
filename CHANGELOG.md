@@ -7,6 +7,19 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
 
 ## [Unreleased]
 
+### Added
+
+- **Scorecard** (`python -m pefforza.scorecard`): writes `scorecard.json`
+  with every measured claim - perft against OEIS A212693, every tier on the
+  oracle with sample sizes and 95% Wilson intervals, the positions each tier
+  gets wrong, and for `impossible` the source of every move (book, proof,
+  budget fallback, safety net) and latency percentiles - plus the command,
+  git commit, machine and data checksums. `compare` fails on any
+  regression, `render` generates the README strength table. CI runs it on
+  every pull request against the committed `benchmarks/scorecard.json`.
+- `ExactAgent` (behind the `impossible` tier) records how it chose its last
+  move (`last_decision`).
+
 ## [0.6.0] - 2026-12-11
 
 First published release (PyPI and GitHub). Versions 0.2.0-0.5.0 below were

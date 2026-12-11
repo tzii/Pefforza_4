@@ -1,0 +1,250 @@
+"""Collect every scorecard metric and write ``scorecard.json``."""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import logging
+import os
+import platform
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pefforza
+from pefforza.agent.difficulty import IMPOSSIBLE_TIME_BUDGET, build_opponent
+from pefforza.agent.evaluate import Agent
+from pefforza.agent.oracle import DEFAULT_ORACLE_PATH, OraclePosition, load_oracle_positions
+from pefforza.agent.search.book import DEFAULT_BOOK_PATH
+from pefforza.constants import DEFAULT_MODEL_PATH
+from pefforza.scorecard.grading import grade, instrumented_impossible, latency, rate
+from pefforza.scorecard.perft import OEIS_A212693, OEIS_URL, count_positions
+
+logger = logging.getLogger(__name__)
+
+SCHEMA_VERSION = 1
+
+# The native solver that generated the bundled opening book and oracle set
+# (scripts/native_solver.py). Not a runtime dependency.
+NATIVE_SOLVER = {
+    "repository": "https://github.com/PascalPons/connect4",
+    "commit": "d6ba50d8aaf2308c769d9bf2abd42d90f34baf41",
+    "license": "AGPL-3.0",
+    "role": "generated the bundled opening book and oracle set",
+}
+
+TIERS = ("impossible", "neural", "hard", "medium", "easy")
+SOURCES = ("line", "random")
+
+
+@dataclass(frozen=True)
+class Profile:
+    """How much of each dataset a run covers."""
+
+    name: str
+    perft_max_ply: int
+    tiers: tuple[str, ...]
+    oracle_stride: int = 1  # grade every n-th oracle position of each source
+    impossible_budget: float = IMPOSSIBLE_TIME_BUDGET
+
+
+PROFILES: dict[str, Profile] = {
+    # Everything, exactly as shipped. CI runs this on every pull request.
+    "full": Profile("full", perft_max_ply=10, tiers=TIERS),
+    # A few seconds, for tests of the scorecard itself; not comparable.
+    "smoke": Profile(
+        "smoke",
+        perft_max_ply=6,
+        tiers=("impossible", "medium"),
+        oracle_stride=40,
+        impossible_budget=0.2,
+    ),
+}
+
+
+def _sha256(path: Path, *, text: bool = False) -> str:
+    """SHA-256 of a file; ``text`` files are hashed in their repository (LF) form.
+
+    Git checks text files out with CRLF on Windows, so hashing the raw bytes
+    would give a different digest on each OS for the same commit.
+    """
+    data = path.read_bytes()
+    if text:
+        data = data.replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
+
+
+def _cpu_model() -> str:
+    system = platform.system()
+    try:
+        if system == "Windows":
+            import winreg
+
+            with winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
+            ) as key:
+                return str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).strip()
+        if system == "Darwin":
+            out = subprocess.run(
+                ["sysctl", "-n", "machdep.cpu.brand_string"],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=10,
+            )
+            return out.stdout.strip()
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except Exception as exc:  # pragma: no cover - platform-specific probing
+        logger.debug("CPU model probe failed: %s", exc)
+    return platform.processor() or "unknown"
+
+
+def machine_info() -> dict[str, object]:
+    cpu = _cpu_model()
+    info: dict[str, object] = {
+        "os": platform.system(),
+        "os_release": platform.release(),
+        "arch": platform.machine(),
+        "cpu": cpu,
+        "cpu_count": os.cpu_count(),
+        "python": platform.python_version(),
+        "ci": os.environ.get("GITHUB_ACTIONS") == "true",
+    }
+    py = ".".join(platform.python_version_tuple()[:2])
+    info["fingerprint"] = f"{info['os']}|{cpu}|{info['cpu_count']}|py{py}"
+    return info
+
+
+def git_info() -> dict[str, object]:
+    """Commit of the source tree, when running from a git checkout."""
+    root = Path(pefforza.__file__).resolve().parent.parent
+    if not (root / ".git").exists():
+        return {"sha": None, "dirty": None}
+    try:
+        sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True
+        ).stdout.strip()
+        status = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError) as exc:  # pragma: no cover
+        logger.warning("git metadata unavailable: %s", exc)
+        return {"sha": None, "dirty": None}
+    return {"sha": sha, "dirty": bool(status.strip())}
+
+
+def _perft_metrics(max_ply: int) -> dict[str, dict[str, object]]:
+    counts = count_positions(max_ply)
+    expected = list(OEIS_A212693[: max_ply + 1])
+    return {
+        "perft.matches_oeis_a212693": {
+            "kind": "check",
+            "value": counts == expected,
+            "max_ply": max_ply,
+            "counts": counts,
+            "expected": expected,
+            "source": OEIS_URL,
+        }
+    }
+
+
+def _agent(tier: str, profile: Profile) -> Agent:
+    if tier == "impossible":
+        return instrumented_impossible(profile.impossible_budget)
+    return build_opponent(tier, seed=0)
+
+
+def _oracle_metrics(profile: Profile) -> dict[str, dict[str, object]]:
+    everything = load_oracle_positions()
+    metrics: dict[str, dict[str, object]] = {}
+    for tier in profile.tiers:
+        for source in SOURCES:
+            positions: list[OraclePosition] = [p for p in everything if p.source == source]
+            positions = positions[:: profile.oracle_stride]
+            # A fresh agent per population matches
+            # `evaluate --oracle --difficulty <tier> --oracle-source <source>`.
+            agent = _agent(tier, profile)
+            start = time.perf_counter()
+            graded = grade(agent, positions)
+            logger.info(
+                "oracle %-6s %-10s %d positions in %.1fs",
+                source,
+                tier,
+                graded.n,
+                time.perf_counter() - start,
+            )
+            sources = graded.sources()
+            fallbacks = sources.get("fallback", 0)
+            # Without a budget fallback every move is reproducible bit for bit;
+            # with one, the result depends on how fast the CPU is.
+            deterministic = fallbacks == 0
+            prefix = f"oracle.{source}.{tier}"
+            critical = [m for m in graded.moves if m.critical]
+            metrics[f"{prefix}.value_preserving"] = rate(
+                sum(m.preserving for m in graded.moves), graded.n, deterministic=deterministic
+            )
+            metrics[f"{prefix}.value_preserving_critical"] = rate(
+                sum(m.preserving for m in critical), len(critical), deterministic=deterministic
+            )
+            metrics[f"{prefix}.exactly_optimal"] = rate(
+                sum(m.optimal for m in graded.moves), graded.n, deterministic=deterministic
+            )
+            metrics[f"{prefix}.misses"] = {"kind": "info", "value": graded.misses()}
+            if tier == "impossible":
+                metrics[f"{prefix}.unfinished_proofs"] = {
+                    "kind": "count",
+                    "value": fallbacks,
+                    "better": "lower",
+                    "deterministic": False,
+                }
+                metrics[f"{prefix}.decisions"] = {"kind": "info", "value": sources}
+                for name, metric in latency([m.seconds for m in graded.moves]).items():
+                    metrics[f"{prefix}.{name}"] = metric
+    return metrics
+
+
+def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
+    started = dt.datetime.now(dt.timezone.utc)
+    clock = time.perf_counter()
+    metrics: dict[str, dict[str, object]] = {}
+    metrics.update(_perft_metrics(profile.perft_max_ply))
+    metrics.update(_oracle_metrics(profile))
+    return {
+        "schema": SCHEMA_VERSION,
+        "meta": {
+            "command": command,
+            "profile": profile.name,
+            "impossible_time_budget": profile.impossible_budget,
+            "pefforza_version": pefforza.__version__,
+            "git": git_info(),
+            "machine": machine_info(),
+            "started_utc": started.isoformat(timespec="seconds"),
+            "duration_seconds": round(time.perf_counter() - clock, 1),
+            "native_solver": NATIVE_SOLVER,
+            "data": {
+                "oracle_positions.json": _sha256(DEFAULT_ORACLE_PATH, text=True),
+                "opening_book.xz": _sha256(DEFAULT_BOOK_PATH),
+                "notebook_model.zip": _sha256(Path(DEFAULT_MODEL_PATH)),
+            },
+        },
+        "metrics": metrics,
+    }
+
+
+__all__ = [
+    "NATIVE_SOLVER",
+    "PROFILES",
+    "Profile",
+    "SCHEMA_VERSION",
+    "git_info",
+    "machine_info",
+    "run_scorecard",
+]
