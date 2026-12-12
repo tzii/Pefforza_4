@@ -146,6 +146,34 @@ def test_the_search_releases_the_gil_and_refuses_reentry():
     assert result[0][0] == _csolver.STATUS_TIMEOUT
 
 
+def test_reinitializing_during_a_search_is_refused():
+    # __init__ would otherwise free the table under the running search.
+    solver = _csolver.Solver(16)
+    pos = BitPosition.empty()
+    started = threading.Event()
+    result: list[tuple[int, int, int]] = []
+
+    def search() -> None:
+        started.set()
+        result.append(solver.negamax(pos.current, pos.mask, 0, -1, 1, 0, 0.5))
+
+    thread = threading.Thread(target=search)
+    thread.start()
+    started.wait()
+    refused = False
+    while thread.is_alive():
+        try:
+            solver.__init__(10)
+        except RuntimeError:
+            refused = True
+            break
+        time.sleep(0.001)
+    thread.join()
+    assert refused
+    assert result[0][0] == _csolver.STATUS_TIMEOUT
+    assert solver.table_size_bits == 16
+
+
 # ------------------------------------------------------------ the module
 
 
@@ -165,6 +193,15 @@ def test_table_access_and_validation():
         core.negamax(0, 1, 2, -1, 1)  # mask with one stone, moves = 2
     with pytest.raises(ValueError, match="alpha"):
         core.negamax(0, 0, 0, 1, 1)
+    # Out-of-range ints raise instead of wrapping around into a bitboard.
+    with pytest.raises(OverflowError):
+        core.negamax(-1, 0, 0, -1, 1)
+    with pytest.raises(OverflowError):
+        core.negamax(0, 1 << 64, 0, -1, 1)
+    with pytest.raises(ValueError, match="node_limit"):
+        core.negamax(0, 0, 0, -1, 1, -5)
+    with pytest.raises(ValueError, match="NaN"):
+        core.negamax(0, 0, 0, -1, 1, 0, float("nan"))
     with pytest.raises(ValueError, match="table_size_bits"):
         _csolver.Solver(3)
     with pytest.raises(RuntimeError, match="initialized"):

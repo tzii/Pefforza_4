@@ -362,6 +362,11 @@ Solver_init(SolverObject *self, PyObject *args, PyObject *kwds)
         PyErr_SetString(PyExc_ValueError, "table_size_bits must be in [4, 30]");
         return -1;
     }
+    if (self->busy) {
+        /* Re-initializing would free the table under the running search. */
+        PyErr_SetString(PyExc_RuntimeError, "Solver is already searching in another thread");
+        return -1;
+    }
     size_t size = (size_t)1 << size_bits;
     uint64_t *keys = (uint64_t *)PyMem_RawMalloc(size * sizeof(uint64_t));
     uint16_t *entries = (uint16_t *)PyMem_RawMalloc(size * sizeof(uint16_t));
@@ -418,11 +423,31 @@ Solver_negamax(SolverObject *self, PyObject *args, PyObject *kwds)
 {
     static char *kwlist[] = {"current", "mask", "moves", "alpha", "beta", "node_limit",
                              "time_limit", NULL};
-    unsigned long long current, mask, node_limit = 0;
+    PyObject *current_obj, *mask_obj;
+    long long node_limit = 0;
     int moves, alpha, beta;
     double time_limit = -1.0;
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "KKiii|Kd", kwlist, &current, &mask, &moves,
-                                     &alpha, &beta, &node_limit, &time_limit)) {
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "O!O!iii|Ld", kwlist, &PyLong_Type,
+                                     &current_obj, &PyLong_Type, &mask_obj, &moves, &alpha,
+                                     &beta, &node_limit, &time_limit)) {
+        return NULL;
+    }
+    /* Checked conversions: a negative or oversized int raises OverflowError
+     * instead of wrapping around into some other bitboard. */
+    unsigned long long current = PyLong_AsUnsignedLongLong(current_obj);
+    if (current == (unsigned long long)-1 && PyErr_Occurred()) {
+        return NULL;
+    }
+    unsigned long long mask = PyLong_AsUnsignedLongLong(mask_obj);
+    if (mask == (unsigned long long)-1 && PyErr_Occurred()) {
+        return NULL;
+    }
+    if (node_limit < 0) {
+        PyErr_SetString(PyExc_ValueError, "node_limit must be >= 0 (0: none)");
+        return NULL;
+    }
+    if (time_limit != time_limit) {
+        PyErr_SetString(PyExc_ValueError, "time_limit must not be NaN");
         return NULL;
     }
     if (!check_ready(self)) {
@@ -439,7 +464,7 @@ Solver_negamax(SolverObject *self, PyObject *args, PyObject *kwds)
 
     self->busy = 1;
     self->nodes = 0;
-    self->node_limit = node_limit;
+    self->node_limit = (uint64_t)node_limit;
     self->status = SEARCH_OK;
     int value = 0;
     Py_BEGIN_ALLOW_THREADS
