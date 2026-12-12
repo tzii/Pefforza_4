@@ -3,8 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+  # Every PR, not only PRs into main: stacked PRs (base = another feature
+  # branch) must show green CI before they are merged in order.
   pull_request:
-    branches: [main]
 
 # Least-privilege: read source only. Workflows that need to write must opt in.
 permissions:
@@ -16,12 +17,20 @@ concurrency:
 
 jobs:
   lint-and-test:
-    name: Lint & Test (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    name: Lint & Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13"]
+        # The project is developed on Windows and used with webcams on
+        # laptops: cover the other OSes on the newest supported Python.
+        include:
+          - os: windows-latest
+            python-version: "3.13"
+          - os: macos-latest
+            python-version: "3.13"
 
     steps:
       # Pinned by SHA (v4.2.2) per OWASP / OpenSSF guidance for third-party
@@ -59,8 +68,10 @@ jobs:
       - name: Pytest
         run: python -m pytest --cov=pefforza --cov-report=term-missing
         env:
-          # Ensure CI never tries to open an audio device.
+          # Ensure CI never tries to open an audio device or a window.
           PEFFORZA_TTS_BACKEND: "null"
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
 
   # Distribution smoke test: build the wheel, install it into a clean venv,
   # and verify the console entrypoints plus the bundled PPO checkpoint. This
@@ -98,4 +109,7 @@ jobs:
         run: |
           .venv-dist-test/bin/pefforza-cli --help
           .venv-dist-test/bin/pefforza-gui --help
+          .venv-dist-test/bin/pefforza-physical --help
           .venv-dist-test/bin/python -c "from pefforza.constants import DEFAULT_MODEL_PATH; assert DEFAULT_MODEL_PATH.is_file(), DEFAULT_MODEL_PATH"
+          .venv-dist-test/bin/python -c "from pefforza.agent.search import default_book; book = default_book(); assert book is not None and len(book) > 100000"
+          .venv-dist-test/bin/python -m pefforza.agent.evaluate --oracle --difficulty medium --oracle-source random

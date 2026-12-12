@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pefforza"
-version = "0.5.0"
+version = "0.6.0"
 description = "Connect 4 AI with computer vision, voice, and a PPO agent (Pefforza)."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -46,17 +46,18 @@ dev = [
 [project.scripts]
 pefforza-cli = "pefforza.cli.play_cli:main"
 pefforza-gui = "pefforza.cli.play_gui:main"
+pefforza-physical = "pefforza.cli.play_physical:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["pefforza*"]
 exclude = ["tests*", "notebooks*", ".kilo*", ".venv*"]
 
-# Ship the bundled PPO checkpoint so the `neural` difficulty tier works from a
+# Ship the bundled PPO checkpoint, opening book and oracle set so the `neural` difficulty tier works from a
 # wheel install, not just from a source checkout. Verified by the wheel smoke
 # test job in CI.
 [tool.setuptools.package-data]
-pefforza = ["agent/models/*.zip"]
+pefforza = ["agent/models/*.zip", "agent/data/*"]
 
 # ----------------- Tooling -----------------
 
@@ -68,6 +69,16 @@ filterwarnings = [
     # pyttsx3/pygame pull in deprecated pkg_resources; downgrade to default.
     "default::DeprecationWarning",
 ]
+
+[tool.coverage.run]
+source = ["pefforza"]
+branch = false
+
+[tool.coverage.report]
+# Ratchet: raise this when coverage improves, never lower it to make CI pass.
+fail_under = 92
+show_missing = true
+skip_covered = true
 
 [tool.ruff]
 line-length = 100
