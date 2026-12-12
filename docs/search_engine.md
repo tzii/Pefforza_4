@@ -187,9 +187,11 @@ python -m pefforza.agent.evaluate --oracle --difficulty impossible
 | plies 26-41 | 33 | 33 (100%) | 24 (72.7%) |
 | all | 546 | **545 (99.8%)** | 509 (93.2%) |
 
-Measured 2026-12-11 on a Ryzen 5 5600X (Windows 11, Python 3.13). The one
-miss, `444443333147667773`, is a won position whose proof takes 4.3-4.5 s
-from a cold transposition table on that machine: the 3 s budget expires and
+Measured 2026-12-11 on a Ryzen 5 5600X (Windows 11, Python 3.13), on the
+pure-Python search (the [compiled core](#compiled-search-core) proves the
+position below in about 7 ms; the README tables give its current figures).
+The one miss, `444443333147667773`, is a won position whose proof takes
+4.3-4.5 s from a cold transposition table on that machine: the 3 s budget expires and
 the fallback (column 6) loses, where column 7 wins. Past the book the result
 therefore depends on CPU speed and even on the run: on GitHub's CI
 runners, four runs of the same engine code proved this position in time
