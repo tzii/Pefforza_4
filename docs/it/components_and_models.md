@@ -179,8 +179,8 @@ della baseline a matrice.
 | **Geometria del gioco** | [constants.py](../../pefforza/constants.py) | Dimensioni del tabellone e codifica delle celle. |
 | **Regole e vittorie** | [rules.py](../../pefforza/rules.py) | Allineamenti di 4 orizzontali, verticali e diagonali. |
 | **Ambiente RL** | [connect4_env.py](../../pefforza/envs/connect4_env.py) | Stati, azioni e ricompense per Gymnasium. |
-| **Gioco perfetto** | [search/perfect.py](../../pefforza/agent/search/perfect.py), [search/book.py](../../pefforza/agent/search/book.py) | Solver esatto e opening book del livello `impossible`. |
-| **Misurare la perfezione** | [oracle.py](../../pefforza/agent/oracle.py) | Percentuali di mosse che conservano il valore ed esattamente ottimali per livello. |
+| **Gioco esatto** | [search/perfect.py](../../pefforza/agent/search/perfect.py), [search/book.py](../../pefforza/agent/search/book.py) | Solver esatto e opening book del livello `impossible`. |
+| **Misurare la forza** | [oracle.py](../../pefforza/agent/oracle.py) | Percentuali di mosse che conservano il valore ed esattamente ottimali per livello. |
 | **Raddrizzamento prospettico** | [board_detector.py](../../pefforza/vision/board_detector.py) | Angoli automatici o manuali, warp omografico. |
 | **Riconoscimento del colore** | [board_detector.py](../../pefforza/vision/board_detector.py) | Soglie HSV adattive e rapporti di riempimento. |
 | **Validazione delle letture** | [validation.py](../../pefforza/vision/validation.py) | Scarta le letture implausibili prima che l'IA le veda. |

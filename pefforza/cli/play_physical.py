@@ -18,8 +18,8 @@ Difficulty tiers (same as ``play_gui.py``):
   easy        Random opponent.
   medium      1-ply heuristic (win/block/center).
   hard        Bitboard alpha-beta search, depth 8. Default.
-  impossible  Perfect play: exact opening book, then the exact solver (~3s);
-              tactically-safe fallback only for unprovable off-book positions.
+  impossible  Exact opening book, then the exact solver (~3s budget);
+              tactically-safe fallback when a proof does not fit the budget.
   neural      CNN distilled from exact solver labels; no search.
 """
 

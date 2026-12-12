@@ -73,7 +73,7 @@ diagnosticabile e misurato.
 - Maggio: refactor del package, minimax, safety net, watchdog, test vision e
   CI.
 - Settembre: motori bitboard, validazione delle letture, solver esatto.
-- Ottobre: opening book e oracolo esatto (gioco perfetto), localizzazione
+- Ottobre: opening book e oracolo esatto, localizzazione
   automatica della scacchiera e adattamento alla luce, rete neurale
   insegnata dal solver.
 
@@ -119,7 +119,7 @@ rappresentazione minima e verificabile.
 - Ricompense: +1 vittoria, 0 transizione/pareggio, -10 mossa illegale; il
   wrapper di addestramento traduce una vittoria avversaria in -1.
 
-### 7. Il gioco perfetto richiede un opening book
+### 7. Il gioco esatto richiede un opening book
 
 **Claim:** una ricerca in Python puro non dimostra l'apertura in tempo,
 quindi le risposte si calcolano una volta, offline, e si consultano.
@@ -133,16 +133,19 @@ l'avversario si ramifica, fino al ply 17; dimensione: 533k posizioni in
 - Un solver nativo (Pascal Pons) calcola la mossa fortemente ottimale per
   ogni posizione che l'IA può raggiungere fino al ply 17, per entrambi i
   colori.
-- Dopo il book il solver Python dimostra ogni mossa; le dimostrazioni
-  alternate alla radice lo tengono sotto il budget di 3 s.
+- Dopo il book il solver Python dimostra una mossa quando la
+  dimostrazione rientra nel budget di 3 s; le dimostrazioni alternate alla
+  radice ne fanno rientrare di più. Una posizione delle linee di gioco
+  richiede ancora 4,3 s, quindi il livello la sbaglia.
 
 ### 8. "Perfetto" si misura, non si dichiara
 
 **Claim:** un oracolo esatto valuta ogni mossa di ogni livello.
 
 **Visuale:** grafico a barre delle mosse che conservano il valore sulle
-linee di gioco: impossible 100%, neural 96,3%, hard 90,8%,
-medium 77,5%, easy 65,6%.
+linee di gioco: impossible 99,8% (545/546), neural 96,3%, hard 90,8%,
+medium 77,5%, easy 65,6% (n = 546 ciascuno; neural non è misurato su dati
+esclusi dall'addestramento).
 
 **Note speaker:**
 - 729 posizioni con il punteggio esatto di ogni colonna.
@@ -231,7 +234,8 @@ bug osservati in regressioni automatizzate.
 
 ### 14. La prossima evoluzione parte dai limiti reali
 
-**Claim:** Pefforza gioca già in modo perfetto; la roadmap riguarda il mondo
+**Claim:** Pefforza gioca in modo perfetto 545 mosse su 546 delle linee di
+gioco; la roadmap punta a renderlo indipendente dalla CPU e al mondo
 reale.
 
 **Visuale:** roadmap in quattro tappe e takeaway finale.
@@ -241,6 +245,6 @@ reale.
   automatica quando la camera si sposta.
 - Copertura fuori book per le partite iniziate da altri; vittorie più rapide
   oltre il book.
-- Gioco perfetto nella demo del sito; export ONNX della rete.
+- Il vero motore nella demo del sito; export ONNX della rete.
 - Chiusura: il valore principale è l'integrazione verificabile, non un
   singolo algoritmo.

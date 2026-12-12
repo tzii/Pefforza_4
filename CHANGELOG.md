@@ -7,15 +7,25 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
 
 ## [Unreleased]
 
+### Fixed
+
+- README, docs and these release notes now state measured oracle results
+  with sample sizes, 95% intervals and the command that reproduces them.
+  `impossible` keeps the game-theoretic value on 545 of 546 game-line
+  positions (99.8%), not 100%, and on 170 of 183 random positions (92.9%);
+  past its book the result depends on CPU speed. The `neural` figures are not
+  held out: 395 of the 729 oracle positions are in its training set.
+
 ## [0.6.0] - Unreleased
 
 ### Added
 
-- **Perfect `impossible` tier.** An exact opening book
+- **Opening book for the `impossible` tier.** An exact opening book
   (`pefforza/agent/data/opening_book.xz`, 533k positions, 950 KiB) gives a
   strongly optimal move for every position the AI can reach up to ply 17,
-  for both colors; past the book the exact solver proves every move. On
-  the oracle set's game lines the tier is 100% value-preserving.
+  for both colors; past the book the exact solver proves a move whenever
+  the proof fits the 3 s budget. On the oracle set's game lines the tier is
+  value-preserving on 545 of 546 positions.
 - **Exact oracle evaluation** (`pefforza.agent.oracle`,
   `python -m pefforza.agent.evaluate --oracle --difficulty <tier>`): grades
   every move of any tier or checkpoint against native-solver scores for all
@@ -43,8 +53,10 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
 
 - The bundled `neural` checkpoint is a CNN distilled from exact solver labels
   instead of an MLP trained with PPO against a random opponent: 96.3% (was
-  59.7%) value-preserving moves on the oracle's game lines; it beats the old
-  checkpoint 200-0 and draws `hard` with either color.
+  59.7%) value-preserving moves on the oracle's game lines (not held out:
+  340 of those 546 positions are in its training set); it beats the old
+  checkpoint and draws `hard` with either color (deterministic agents, so
+  one game per color).
 - The `neural` tier masks full columns out of the policy distribution
   instead of falling back to the first legal column.
 - `PerfectSolver.solve_root` proves root moves in interleaved rounds, so a

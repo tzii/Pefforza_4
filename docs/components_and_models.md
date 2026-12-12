@@ -177,8 +177,8 @@ baseline search.
 | **Game geometry** | [constants.py](../pefforza/constants.py) | Board size and cell encodings. |
 | **Rules and wins** | [rules.py](../pefforza/rules.py) | Horizontal, vertical and diagonal four-in-a-row detection. |
 | **RL environment** | [connect4_env.py](../pefforza/envs/connect4_env.py) | States, actions and rewards for Gymnasium. |
-| **Perfect play** | [search/perfect.py](../pefforza/agent/search/perfect.py), [search/book.py](../pefforza/agent/search/book.py) | Exact solver and opening book behind `impossible`. |
-| **Measuring perfection** | [oracle.py](../pefforza/agent/oracle.py) | Value-preserving and exactly-optimal move rates per tier. |
+| **Exact play** | [search/perfect.py](../pefforza/agent/search/perfect.py), [search/book.py](../pefforza/agent/search/book.py) | Exact solver and opening book behind `impossible`. |
+| **Measuring strength** | [oracle.py](../pefforza/agent/oracle.py) | Value-preserving and exactly-optimal move rates per tier. |
 | **Perspective rectification** | [board_detector.py](../pefforza/vision/board_detector.py) | Automatic or manual corners, homography warp. |
 | **Color recognition** | [board_detector.py](../pefforza/vision/board_detector.py) | Adaptive HSV thresholds and fill ratios. |
 | **Reading validation** | [validation.py](../pefforza/vision/validation.py) | Rejects implausible readings before the AI sees them. |

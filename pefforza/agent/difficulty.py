@@ -80,7 +80,8 @@ def exact_agent(
     Beyond the book the exact solver weak-solves the position under a real
     time budget: the move is proven value-preserving (a won game stays won,
     a drawn one drawn) whenever the solver completes - on the oracle set's
-    game lines that is every position, inside the budget
+    game lines that is all but one position on a Ryzen 5 5600X; how many
+    proofs fit depends on the CPU
     (``python -m pefforza.agent.evaluate --oracle --difficulty impossible``).
     When a proof does not fit - e.g. an off-book shallow position set up on
     a physical board - the move is a deterministic tactically-safe fallback
@@ -131,9 +132,9 @@ DIFFICULTIES: dict[str, Difficulty] = {
     "impossible": Difficulty(
         "impossible",
         (
-            "Perfect play: exact opening book, then the exact solver "
-            f"(~{IMPOSSIBLE_TIME_BUDGET:.0f}s budget) proves every move; a "
-            "tactically-safe fallback only for off-book positions it cannot prove."
+            "Exact opening book, then the exact solver: a proven move when the "
+            f"proof fits the ~{IMPOSSIBLE_TIME_BUDGET:.0f}s budget, otherwise a "
+            "tactically-safe fallback."
         ),
         exact_agent,
     ),

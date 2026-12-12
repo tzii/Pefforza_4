@@ -3,7 +3,7 @@
 > 🇮🇹 [Versione italiana](it/PROJECT_DEEP_DIVE.md)
 
 Welcome to the technical documentation of **Pefforza** (Connect Four AI with
-computer vision, text-to-speech and perfect play). It is split into focused
+computer vision, text-to-speech and an exact solver). It is split into focused
 modules for quick onboarding and in-depth understanding.
 
 ---
@@ -39,8 +39,8 @@ mindmap
    repository map, class-by-class breakdown, in-memory data structures and a
    concept index.
 4. **[Search engine](search_engine.md)**: the matrix baseline, the bitboard
-   engines, the exact solver, the opening book and how perfect play is
-   measured.
+   engines, the exact solver, the opening book and how close to perfect
+   play each tier is, measured.
 5. **[Interfaces, CLI and configuration](interfaces_and_config.md)**: every
    command, environment variables and the runtime/dev dependency map.
 6. **[Testing and reliability](testing_and_reliability.md)**: the pytest
@@ -70,10 +70,13 @@ labels into an interactive, challenging opponent.
   classifies every cell (empty, red, yellow) in HSV color space. The color
   thresholds re-fit themselves to the room's lighting from every validated
   reading, and a validator rejects physically impossible readings (a hand
-  over the board, a token caught mid-drop) before they reach the AI.
+  over the board, a token caught mid-drop) before they reach the AI. All
+  of this is tested on rendered scenes; there is no real camera footage in
+  the test suite yet.
 * **Five difficulty levels**: random, a 1-ply heuristic, a bitboard
-  alpha-beta search, the **perfect** `impossible` tier (exact opening book +
-  exact solver, measured move by move against an independent oracle), and a
+  alpha-beta search, the `impossible` tier (exact opening book + exact
+  solver; 545 of 546 game-line moves value-preserving against an exact
+  oracle), and a
   neural network distilled from exact solver labels.
 * **Voice interaction**: an asynchronous, fail-soft text-to-speech engine
   (`pyttsx3`) comments on the AI's moves in real time.
@@ -111,8 +114,9 @@ Pefforza addresses them with:
   warps it to a rectangle, classifies cells with adaptive HSV thresholds and
   validates every reading against gravity, turn order and the game history;
 * an exact solver with an **opening book** generated offline by a native
-  solver (533k positions up to ply 17) so the strongest tier plays perfectly
-  from the first move, and anytime root proofs past the book;
+  solver (533k positions up to ply 17) so the strongest tier plays exact
+  moves through ply 17 when it plays from the first move, and anytime root
+  proofs past the book, within a 3 s budget;
 * an **exact oracle** (positions with the solver score of every column) that
   grades every tier move by move;
 * a deterministic 1-ply **tactical safety net** that wraps the search tiers;

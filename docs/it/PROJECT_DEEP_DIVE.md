@@ -3,7 +3,7 @@
 > 🇬🇧 [English version](../PROJECT_DEEP_DIVE.md)
 
 Benvenuto nella documentazione tecnica del progetto **Pefforza** (Forza 4 con
-computer vision, sintesi vocale e gioco perfetto). La documentazione è divisa
+computer vision, sintesi vocale e solver esatto). La documentazione è divisa
 in moduli per consentire un onboarding rapido e una comprensione approfondita.
 
 ---
@@ -39,8 +39,8 @@ mindmap
    mappa del repository, scomposizione classe per classe, strutture dati in
    memoria e indice dei concetti.
 4. **[Motore di ricerca](../search_engine.md)** (in inglese): baseline a
-   matrice, motori bitboard, solver esatto, opening book e misura del gioco
-   perfetto.
+   matrice, motori bitboard, solver esatto, opening book e misura di quanto
+   ogni livello si avvicina al gioco perfetto.
 5. **[Interfacce, CLI e configurazione](interfaces_and_config.md)**: tutti i
    comandi, le variabili d'ambiente e la mappa delle dipendenze.
 6. **[Test e affidabilità](testing_and_reliability.md)**: suite pytest,
@@ -72,12 +72,13 @@ solver per creare un avversario interattivo e stimolante.
   soglie di colore si adattano da sole all'illuminazione della stanza a ogni
   lettura validata, e un validatore scarta le letture fisicamente impossibili
   (una mano sulla scacchiera, una pedina a metà caduta) prima che arrivino
-  all'IA.
+  all'IA. Tutto questo è testato su scene renderizzate; nella suite di test
+  non ci sono ancora riprese di una camera reale.
 * **Cinque livelli di difficoltà**: casuale, euristica a 1 ply, ricerca
-  alpha-beta su bitboard, il livello `impossible` **perfetto** (opening book
-  esatto + solver esatto, verificato mossa per mossa contro un oracolo
-  indipendente) e una rete neurale distillata dalle etichette esatte del
-  solver.
+  alpha-beta su bitboard, il livello `impossible` (opening book esatto +
+  solver esatto; 545 mosse su 546 delle linee di gioco conservano il valore
+  secondo un oracolo esatto) e una rete neurale distillata dalle etichette
+  esatte del solver.
 * **Interazione vocale**: un motore text-to-speech asincrono e "fail-soft"
   (`pyttsx3`) commenta in tempo reale le mosse dell'IA.
 * **Tre modalità di gioco**:
@@ -115,8 +116,9 @@ Pefforza risponde con:
   fori, la raddrizza, classifica le celle con soglie HSV adattive e valida
   ogni lettura rispetto a gravità, ordine dei turni e storia della partita;
 * un solver esatto con un **opening book** generato offline da un solver
-  nativo (533k posizioni fino al ply 17), così il livello più forte gioca in
-  modo perfetto dalla prima mossa, e dimostrazioni "anytime" oltre il book;
+  nativo (533k posizioni fino al ply 17), così il livello più forte gioca
+  mosse esatte fino al ply 17 quando gioca dalla prima mossa, e dimostrazioni
+  "anytime" oltre il book, entro un budget di 3 s;
 * un **oracolo esatto** (posizioni con il punteggio del solver per ogni
   colonna) che valuta ogni livello mossa per mossa;
 * una **tactical safety net** deterministica a 1 ply attorno ai livelli di
