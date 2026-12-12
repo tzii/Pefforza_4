@@ -74,6 +74,9 @@ def test_print_board_renders_tokens(capsys):
 
 
 # ---------------------------------------------------------------- play_gui
+_FAKE_TICK_MS = 30  # each animate_drop frame "takes" 30 ms: 6 to 10 frames a drop
+
+
 @pytest.fixture
 def headless_pygame(monkeypatch, tmp_path):
     monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
@@ -82,6 +85,12 @@ def headless_pygame(monkeypatch, tmp_path):
     pygame = pytest.importorskip("pygame")
     waits: list[int] = []
     monkeypatch.setattr(pygame.time, "wait", lambda ms: waits.append(ms) or 0)
+    # animate_drop times its frames with pygame.time.get_ticks() and polls
+    # events once per frame, so on a real clock the number of polls (and with
+    # it the scripted click sequence below) depends on the machine's speed.
+    # A clock that advances a fixed step per read makes it deterministic.
+    ticks = itertools.count(0, _FAKE_TICK_MS)
+    monkeypatch.setattr(pygame.time, "get_ticks", lambda: next(ticks))
     yield pygame, waits
     # play_gui reconfigures the root logger with a FileHandler; close it so
     # the temporary directory can be removed on Windows.
