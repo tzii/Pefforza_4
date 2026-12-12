@@ -36,6 +36,7 @@ script, il checkpoint incluso e l'opening book.
 | [test_perfect_solver.py](../../tests/test_perfect_solver.py), [test_exact_agent.py](../../tests/test_exact_agent.py) | Solver esatto | Punteggi esatti, potatura delle minacce, simmetria, garanzie di `solve_root`. |
 | [test_opening_book.py](../../tests/test_opening_book.py) | Opening book | Formato, lookup specchiati, file corrotti, **chiusura** (seguendo il proprio book l'IA non ne esce mai prima del ply 17, qualunque cosa giochi l'avversario), integrazione nel livello. |
 | [test_oracle.py](../../tests/test_oracle.py) | Oracolo esatto | Insieme ben formato, **ogni mossa del book esattamente ottimale** contro punteggi indipendenti, `impossible` perfetto sul finale, CLI. |
+| [test_scorecard.py](../../tests/test_scorecard.py) | Scorecard | Intervalli di Wilson, perft contro OEIS A212693, provenienza delle mosse di `impossible`, ogni regola di confronto (deterministica, dipendente dal clock, metriche rimosse), generazione del README e `--check`, la CLI da capo a fondo. |
 | [test_blocks_threats.py](../../tests/test_blocks_threats.py) | Sicurezza tattica | `medium`, `hard` e `impossible` bloccano sempre un tris o prendono una vittoria immediata. |
 | [test_difficulty.py](../../tests/test_difficulty.py), [test_evaluate.py](../../tests/test_evaluate.py), [test_full_game_sim.py](../../tests/test_full_game_sim.py) | Livelli e harness | Registro, ripieghi, partite simulate complete. |
 | [test_train.py](../../tests/test_train.py) | Pipeline neurale | Forme della CNN, target del teacher, la distillazione impara, salvataggio/caricamento, wrapper a due colori, PPO di prova. |
@@ -60,7 +61,21 @@ rapida / sconfitta più lenta):
 python -m pefforza.agent.evaluate --oracle --difficulty impossible
 ```
 
-Il README riporta i numeri aggiornati per ogni livello.
+### La scorecard
+
+`python -m pefforza.scorecard` misura tutte le affermazioni in una volta e
+scrive `scorecard.json`: il perft confrontato con
+[OEIS A212693](https://oeis.org/A212693), ogni livello sull'oracolo (con
+dimensione del campione, intervalli di Wilson al 95%, le posizioni che ogni
+livello sbaglia e, per `impossible`, quante mosse vengono dal book, da una
+dimostrazione completata, dal ripiego a budget scaduto o dalla safety net,
+più i percentili di latenza), insieme a comando, commit git, macchina e
+checksum dei dati. La CI la esegue su ogni pull request, la mostra accanto
+alla baseline versionata `benchmarks/scorecard.json` e fallisce a ogni
+regressione; la tabella di forza del README è generata da quel file
+(`python -m pefforza.scorecard render README.md`). Regole e procedura di
+aggiornamento: [benchmarks/README.md](../../benchmarks/README.md) (in
+inglese).
 
 ---
 

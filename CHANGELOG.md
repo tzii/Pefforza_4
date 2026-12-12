@@ -7,6 +7,19 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
 
 ## [Unreleased]
 
+### Added
+
+- **Scorecard** (`python -m pefforza.scorecard`): writes `scorecard.json`
+  with every measured claim - perft against OEIS A212693, every tier on the
+  oracle with sample sizes and 95% Wilson intervals, the positions each tier
+  gets wrong, and for `impossible` the source of every move (book, proof,
+  budget fallback, safety net) and latency percentiles - plus the command,
+  git commit, machine and data checksums. `compare` fails on any
+  regression, `render` generates the README strength table. CI runs it on
+  every pull request against the committed `benchmarks/scorecard.json`.
+- `ExactAgent` (behind the `impossible` tier) records how it chose its last
+  move (`last_decision`).
+
 ## [0.6.0] - 2026-12-11
 
 First published release (PyPI and GitHub). Versions 0.2.0-0.5.0 below were
@@ -15,8 +28,9 @@ development milestones on `main`: they were never tagged or published.
 Measured strength of this release, value-preserving moves against the exact
 oracle (`python -m pefforza.agent.evaluate --oracle --difficulty <tier>
 --oracle-source line|random`, Ryzen 5 5600X, 95% Wilson intervals):
-`impossible` 545/546 game-line positions (99.0-100%) and 170/183 random
-positions (88.2-95.8%); `neural` 526/546 and 170/183, not held out (395 of
+`impossible` 545/546 game-line positions (99.0-100%) and 166 to 170 of 183
+random positions in five runs (the count depends on how many proofs
+finish within the budget); `neural` 526/546 and 170/183, not held out (395 of
 the 729 oracle positions are in its training set). Vision is tested on
 rendered scenes only.
 
@@ -27,7 +41,7 @@ rendered scenes only.
   strongly optimal move for every position the AI can reach up to ply 17,
   for both colors; past the book the exact solver proves a move whenever
   the proof fits the 3 s budget. On the oracle set's game lines the tier is
-  value-preserving on 545 of 546 positions.
+  value-preserving on 545 of 546 positions on a Ryzen 5 5600X.
 - **Exact oracle evaluation** (`pefforza.agent.oracle`,
   `python -m pefforza.agent.evaluate --oracle --difficulty <tier>`): grades
   every move of any tier or checkpoint against native-solver scores for all

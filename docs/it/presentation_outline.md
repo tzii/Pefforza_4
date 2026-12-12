@@ -136,14 +136,16 @@ l'avversario si ramifica, fino al ply 17; dimensione: 533k posizioni in
 - Dopo il book il solver Python dimostra una mossa quando la
   dimostrazione rientra nel budget di 3 s; le dimostrazioni alternate alla
   radice ne fanno rientrare di più. Una posizione delle linee di gioco
-  richiede ancora 4,3 s, quindi il livello la sbaglia.
+  richiede ancora 4,3 s su un Ryzen 5 5600X, quindi lì il livello la
+  sbaglia.
 
 ### 8. "Perfetto" si misura, non si dichiara
 
 **Claim:** un oracolo esatto valuta ogni mossa di ogni livello.
 
 **Visuale:** grafico a barre delle mosse che conservano il valore sulle
-linee di gioco: impossible 99,8% (545/546), neural 96,3%, hard 90,8%,
+linee di gioco: impossible 545 o 546 su 546 a seconda della CPU, neural
+96,3%, hard 90,8%,
 medium 77,5%, easy 65,6% (n = 546 ciascuno; neural non è misurato su dati
 esclusi dall'addestramento).
 
@@ -234,8 +236,8 @@ bug osservati in regressioni automatizzate.
 
 ### 14. La prossima evoluzione parte dai limiti reali
 
-**Claim:** Pefforza gioca in modo perfetto 545 mosse su 546 delle linee di
-gioco; la roadmap punta a renderlo indipendente dalla CPU e al mondo
+**Claim:** Pefforza conserva il valore in 545 o 546 mosse su 546 delle
+linee di gioco, a seconda della CPU; la roadmap punta a renderlo indipendente dalla CPU e al mondo
 reale.
 
 **Visuale:** roadmap in quattro tappe e takeaway finale.

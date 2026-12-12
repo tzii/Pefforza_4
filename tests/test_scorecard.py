@@ -1,0 +1,353 @@
+"""Tests for the scorecard: statistics, perft, grading, compare rules, README rendering."""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from pefforza.agent.difficulty import ExactAgent
+from pefforza.agent.oracle import OraclePosition, load_oracle_positions
+from pefforza.agent.search import BitPosition
+from pefforza.scorecard.__main__ import main
+from pefforza.scorecard.compare import (
+    BETTER,
+    CHANGED,
+    NEW,
+    NOT_JUDGED,
+    OK,
+    REGRESSION,
+    compare,
+    format_value,
+    regressions,
+    to_markdown,
+)
+from pefforza.scorecard.grading import (
+    grade,
+    instrumented_impossible,
+    is_critical,
+    moves_text,
+    rate,
+    seconds_metric,
+)
+from pefforza.scorecard.perft import OEIS_A212693, count_positions
+from pefforza.scorecard.render import BEGIN, END, RenderError, render_text, strength_block
+from pefforza.scorecard.run import PROFILES, _sha256, machine_info, run_scorecard
+from pefforza.scorecard.stats import percentile, percentile_ci, wilson, zero_failure_bound
+
+# ------------------------------------------------------------------ stats
+
+
+def test_wilson_matches_reference_values():
+    lo, hi = wilson(545, 546)
+    assert lo == pytest.approx(0.98975, abs=1e-4)
+    assert hi == pytest.approx(0.99968, abs=1e-4)
+    assert wilson(0, 10)[0] == 0.0
+    assert wilson(10, 10)[1] == 1.0
+
+
+@pytest.mark.parametrize(("k", "n"), [(1, 0), (-1, 5), (6, 5)])
+def test_wilson_rejects_impossible_counts(k, n):
+    with pytest.raises(ValueError):
+        wilson(k, n)
+
+
+def test_zero_failure_bound_is_the_rule_of_three():
+    assert zero_failure_bound(3000) < 3 / 3000
+    assert zero_failure_bound(3000) == pytest.approx(3 / 3000, rel=0.01)
+    with pytest.raises(ValueError):
+        zero_failure_bound(0)
+
+
+def test_percentile_ci_is_the_exact_order_statistic_interval():
+    # The textbook 95% interval for the median of 100 values: 40th to 61st.
+    assert percentile_ci(range(1, 101), 50) == (40, 61)
+    # A p99 from 546 moves is bounded above only by the slowest move...
+    assert percentile_ci(range(1, 547), 99)[1] == 546
+    # ...and from 183 moves not at all.
+    assert percentile_ci(range(1, 184), 99)[1] is None
+    assert percentile_ci([5.0], 50) == (None, None)
+    with pytest.raises(ValueError):
+        percentile_ci([], 50)
+    with pytest.raises(ValueError):
+        percentile_ci([1.0], 100)
+
+
+def test_percentile_nearest_rank():
+    values = [5.0, 1.0, 3.0, 2.0, 4.0]
+    assert percentile(values, 50) == 3.0
+    assert percentile(values, 100) == 5.0
+    assert percentile(values, 0) == 1.0
+    with pytest.raises(ValueError):
+        percentile([], 50)
+    with pytest.raises(ValueError):
+        percentile(values, 101)
+
+
+# ------------------------------------------------------------------ perft
+
+
+def test_perft_matches_oeis_through_ply_seven():
+    assert count_positions(7) == list(OEIS_A212693[:8])
+
+
+def test_perft_rejects_out_of_range_depth():
+    with pytest.raises(ValueError):
+        count_positions(len(OEIS_A212693))
+    with pytest.raises(ValueError):
+        count_positions(-1)
+
+
+# ---------------------------------------------------------------- grading
+
+
+def _position(moves: str, scores: list[int | None]) -> OraclePosition:
+    return OraclePosition(moves=tuple(int(c) - 1 for c in moves), scores=tuple(scores))
+
+
+def test_is_critical_needs_a_value_changing_move():
+    assert not is_critical(_position("", [1, 1, 1, 1, 1, 1, 1]))
+    assert is_critical(_position("", [-1, 0, 1, 2, 1, 0, -1]))
+    assert moves_text(_position("4453", [0] * 7)) == "4453"
+
+
+def test_grade_records_every_move():
+    positions = [_position("", [-2, -1, 0, 1, 0, -1, -2])]
+
+    def always_left(board, my_id, valid):
+        return valid[0]
+
+    graded = grade(always_left, positions)
+    assert graded.n == 1
+    move = graded.moves[0]
+    assert (move.move, move.preserving, move.optimal, move.critical) == (0, False, False, True)
+    assert graded.misses() == [""]
+    assert graded.sources() == {}
+
+
+def test_instrumented_impossible_reports_provenance():
+    oracle = load_oracle_positions()
+    opening = next(p for p in oracle if p.ply == 0)
+    agent = instrumented_impossible()
+    graded = grade(agent, [opening])
+    assert graded.moves[0].source == "book"
+    # An immediate win is answered by the safety net before the engine runs.
+    win_now = _position("1212121"[:6], [None] * 7)
+    agent(win_now.board(), win_now.to_move, list(range(7)))
+    assert agent.source == "safety_net"
+
+
+def test_exact_agent_records_book_proof_and_fallback():
+    agent = ExactAgent(time_budget=5.0)
+    agent(BitPosition.empty().to_board(), 1, list(range(7)))
+    assert agent.last_decision is not None and agent.last_decision.source == "book"
+
+    # A late position is proven well inside the budget.
+    late = next(p for p in load_oracle_positions() if p.ply >= 30)
+    board = late.board()
+    agent(board, late.to_move, [c for c, s in enumerate(late.scores) if s is not None])
+    assert agent.last_decision is not None and agent.last_decision.source == "proven"
+
+    # Off book (no book) and below the proof floor: a 50 ms probe, then fallback.
+    bookless = ExactAgent(time_budget=5.0, book=None)
+    bookless(BitPosition.empty().to_board(), 1, list(range(7)))
+    assert bookless.last_decision is not None and bookless.last_decision.source == "fallback"
+
+
+def test_rate_metric_shape():
+    metric = rate(9, 10)
+    assert metric["k"] == 9 and metric["n"] == 10 and metric["value"] == 0.9
+    assert metric["deterministic"] is True
+    assert rate(0, 0)["value"] is None
+
+
+# ------------------------------------------------------------------- run
+
+
+@pytest.fixture(scope="module")
+def smoke_card():
+    return run_scorecard(PROFILES["smoke"], "python -m pefforza.scorecard --profile smoke")
+
+
+def test_smoke_scorecard_has_meta_and_metrics(smoke_card):
+    meta = smoke_card["meta"]
+    assert meta["profile"] == "smoke"
+    assert meta["native_solver"]["commit"].startswith("d6ba50d")
+    assert set(meta["data"]) == {"oracle_positions.json", "opening_book.xz", "notebook_model.zip"}
+    metrics = smoke_card["metrics"]
+    assert metrics["perft.matches_oeis_a212693"]["value"] is True
+    assert metrics["oracle.line.impossible.value_preserving"]["kind"] == "rate"
+    assert "oracle.line.impossible.unfinished_proofs" in metrics
+    assert "oracle.random.medium.exactly_optimal" in metrics
+    json.dumps(smoke_card)  # serializable as written
+
+
+def test_machine_fingerprint_names_os_cpu_and_python():
+    info = machine_info()
+    assert str(info["fingerprint"]).startswith(str(info["os"]))
+    assert "py3." in str(info["fingerprint"])
+
+
+def test_text_data_hash_ignores_checkout_line_endings(tmp_path: Path):
+    lf, crlf = tmp_path / "lf.json", tmp_path / "crlf.json"
+    lf.write_bytes(b'{"a": 1,\n "b": 2}\n')
+    crlf.write_bytes(b'{"a": 1,\r\n "b": 2}\r\n')
+    assert _sha256(lf, text=True) == _sha256(crlf, text=True)
+    assert _sha256(lf) != _sha256(crlf)
+
+
+# --------------------------------------------------------------- compare
+
+
+def _card(metrics: dict, fingerprint: str = "m1", profile: str = "full") -> dict:
+    return {
+        "meta": {"profile": profile, "machine": {"fingerprint": fingerprint}, "git": {}},
+        "metrics": metrics,
+    }
+
+
+def _rate(k: int, n: int, deterministic: bool = True) -> dict:
+    return rate(k, n, deterministic=deterministic)
+
+
+def _status(base: dict, head: dict, name: str = "m") -> str:
+    return {r.name: r.status for r in compare(base, head)}[name]
+
+
+def test_deterministic_rate_may_not_drop():
+    assert _status(_card({"m": _rate(9, 10)}), _card({"m": _rate(8, 10)})) == REGRESSION
+    assert _status(_card({"m": _rate(9, 10)}), _card({"m": _rate(9, 10)})) == OK
+    assert _status(_card({"m": _rate(9, 10)}), _card({"m": _rate(10, 10)})) == BETTER
+
+
+def test_clock_dependent_rate_is_judged_on_the_same_machine_only():
+    base = _card({"m": _rate(540, 546, deterministic=False)})
+    noisy = _card({"m": _rate(538, 546, deterministic=False)})
+    worse = _card({"m": _rate(500, 546, deterministic=False)})
+    assert _status(base, noisy) == OK
+    assert _status(base, worse) == REGRESSION
+    assert _status(base, _card({"m": _rate(500, 546, False)}, fingerprint="m2")) == NOT_JUDGED
+
+
+def test_changed_sample_and_profile_are_not_judged():
+    assert _status(_card({"m": _rate(9, 10)}), _card({"m": _rate(5, 20)})) == NOT_JUDGED
+    assert (
+        _status(_card({"m": _rate(9, 10)}), _card({"m": _rate(1, 10)}, profile="smoke"))
+        == NOT_JUDGED
+    )
+
+
+def test_checks_counts_seconds_and_info():
+    check = {"kind": "check", "value": True}
+    failing = {"kind": "check", "value": False}
+    assert _status(_card({"m": check}), _card({"m": failing})) == REGRESSION
+    assert _status(_card({"m": failing}), _card({"m": check})) == BETTER
+
+    def count(v, det=True):
+        return {"kind": "count", "value": v, "better": "lower", "deterministic": det}
+
+    assert _status(_card({"m": count(0)}), _card({"m": count(1)})) == REGRESSION
+    assert _status(_card({"m": count(4, False)}), _card({"m": count(6, False)})) == OK
+    assert _status(_card({"m": count(4, False)}), _card({"m": count(20, False)})) == REGRESSION
+    assert _status(_card({"m": count(4)}), _card({"m": count(2)})) == BETTER
+
+    def secs(v, ci=None, limit=None):
+        return seconds_metric(v, ci95=ci, limit=limit)
+
+    # A percentile is judged against the baseline's interval, same machine only.
+    base = _card({"m": secs(0.3, ci=(0.2, 2.5))})
+    assert _status(base, _card({"m": secs(0.39)})) == OK  # the CI flake: noise
+    assert _status(base, _card({"m": secs(2.6)})) == REGRESSION
+    assert _status(base, _card({"m": secs(0.1)})) == BETTER
+    assert _status(base, _card({"m": secs(9.0)}, fingerprint="m2")) == NOT_JUDGED
+    unbounded = _card({"m": secs(3.0, ci=(1.0, None))})
+    assert _status(unbounded, _card({"m": secs(30.0)})) == OK
+    assert _status(_card({"m": secs(1.0)}), _card({"m": secs(2.0)})) == NOT_JUDGED
+    # The maximum is held to the move budget on any machine.
+    assert (
+        _status(_card({"m": secs(2.5, limit=3.0)}), _card({"m": secs(3.2, limit=3.0)}, "m2")) == OK
+    )
+    assert (
+        _status(_card({"m": secs(2.5, limit=3.0)}), _card({"m": secs(3.4, limit=3.0)}, "m2"))
+        == REGRESSION
+    )
+
+    info = {"kind": "info", "value": [1]}
+    assert _status(_card({"m": info}), _card({"m": {"kind": "info", "value": [2]}})) == CHANGED
+    assert _status(_card({"m": info}), _card({"m": check})) == NOT_JUDGED
+
+
+def test_new_and_removed_metrics():
+    rows = compare(_card({"old": _rate(1, 1)}), _card({"fresh": _rate(1, 1)}))
+    status = {r.name: r.status for r in rows}
+    assert status == {"fresh": NEW, "old": REGRESSION}
+    assert [r.name for r in regressions(rows)] == ["old"]
+
+
+def test_markdown_lists_regressions():
+    base, head = _card({"m": _rate(9, 10)}), _card({"m": _rate(8, 10)})
+    text = to_markdown(base, head, compare(base, head))
+    assert "1 regression" in text and "**REGRESSION**" in text and "`m`" in text
+    calm = to_markdown(base, base, compare(base, base))
+    assert "No regressions" in calm
+
+
+def test_format_value_covers_every_kind():
+    assert format_value(_rate(545, 546)) == "545/546 = 99.8% (99.0-100%)"
+    assert format_value(rate(0, 0)) == "n = 0"
+    assert format_value({"kind": "check", "value": False}) == "FAIL"
+    assert format_value({"kind": "seconds", "value": 1.23456}) == "1.235 s"
+    assert format_value(seconds_metric(0.3, ci95=(0.2, None))) == "0.300 s (0.200-?)"
+    assert format_value({"kind": "info", "value": "x" * 80}).endswith("...")
+    assert format_value({"kind": "count", "value": 3}) == "3"
+    assert format_value(None) == "-"
+
+
+# ---------------------------------------------------------------- render
+
+
+def test_render_replaces_only_the_marked_block(smoke_card):
+    text = f"intro\n{BEGIN}\nstale\n{END}\noutro\n"
+    rendered = render_text(text, smoke_card)
+    assert rendered.startswith("intro\n" + BEGIN + "\n| Tier |")
+    assert rendered.endswith(END + "\noutro\n")
+    assert "stale" not in rendered
+    assert render_text(rendered, smoke_card) == rendered
+    with pytest.raises(RenderError):
+        render_text("no markers here", smoke_card)
+
+
+def test_strength_block_reports_fallbacks_and_misses(smoke_card):
+    block = strength_block(smoke_card)
+    assert "`impossible`" in block and "`medium`" in block
+    assert "`neural`" not in block  # not measured by the smoke profile
+    assert "came from the budget fallback" in block
+    card = copy.deepcopy(smoke_card)
+    card["metrics"]["oracle.line.impossible.misses"]["value"] = ["4444"]
+    assert "`4444`" in strength_block(card)
+
+
+# ------------------------------------------------------------------- CLI
+
+
+def test_cli_run_compare_render(tmp_path: Path):
+    out = tmp_path / "scorecard.json"
+    assert main(["--profile", "smoke", "--out", str(out)]) == 0
+    assert main(["compare", str(out), str(out)]) == 0
+    assert main(["compare", str(tmp_path / "missing.json"), str(out)]) == 0
+
+    worse = json.loads(out.read_text(encoding="utf-8"))
+    worse["metrics"]["perft.matches_oeis_a212693"]["value"] = False
+    bad = tmp_path / "worse.json"
+    bad.write_text(json.dumps(worse), encoding="utf-8")
+    assert main(["compare", str(out), str(bad)]) == 1
+
+    readme = tmp_path / "README.md"
+    readme.write_text(f"# x\n{BEGIN}\nold\n{END}\n", encoding="utf-8")
+    assert main(["render", str(readme), "--scorecard", str(out), "--check"]) == 1
+    assert main(["render", str(readme), "--scorecard", str(out)]) == 0
+    assert main(["render", str(readme), "--scorecard", str(out), "--check"]) == 0
+    readme.write_text("no markers", encoding="utf-8")
+    assert main(["render", str(readme), "--scorecard", str(out)]) == 2

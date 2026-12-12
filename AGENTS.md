@@ -33,6 +33,12 @@ python -m pytest --cov=pefforza
 Coverage must stay at or above `fail_under` in `pyproject.toml` (a ratchet:
 raise it when coverage improves, never lower it to pass).
 
+Every measured claim lives in `benchmarks/scorecard.json`, produced by
+`python -m pefforza.scorecard` on the CI runner. CI fails a PR on any
+scorecard regression. Never type a number into the README strength table:
+commit the CI `scorecard` artifact and run
+`python -m pefforza.scorecard render README.md` (see `benchmarks/README.md`).
+
 Useful subsets:
 
 ```bash

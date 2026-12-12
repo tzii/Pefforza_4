@@ -36,13 +36,19 @@ limits, the improvement roadmap, and a glossary of project terms.
    AI can reach *when it plays from the first move*. If it joins a game in
    progress (e.g. a physical board where someone else played the opening),
    shallow positions may be unprovable within the budget and the move is
-   the tactically-safe fallback: 170 of the oracle's 183 random positions
-   (92.9%, 95% CI 88.2-95.8%) keep their value.
+   the tactically-safe fallback. Between 166 and 171 of the oracle's 183
+   random positions kept their value in the runs measured so far; the count
+   depends on how many proofs finish in time, so on the CPU and the run.
+   The README table, generated from `benchmarks/scorecard.json`, gives the
+   CI runner's figure.
 2. **CPU-dependent proofs on game lines too**: past the book a move is
    proven only when the proof fits the 3 s budget. One of the oracle's 546
    game-line positions (`444443333147667773`) needs 4.3 s on a Ryzen 5
-   5600X, so the tier plays the fallback there and loses a won game; slower
-   machines can miss more.
+   5600X, so the tier plays the fallback there and loses a won game. On
+   GitHub's CI runners, four runs of the same engine code proved it in time
+   twice and missed it twice, once on the very CPU model (Intel Xeon
+   Platinum 8573C) that had proven it: it sits right at the budget's edge.
+   Slower machines can miss more.
 3. **Fastest win past the book**: the solver past ply 17 is weak (win /
    draw / loss), so it always keeps a won game won but does not always pick
    the quickest win (about 73% exactly optimal there).

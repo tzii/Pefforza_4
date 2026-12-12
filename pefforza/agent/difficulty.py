@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -66,6 +67,64 @@ def bitboard_agent(depth: int = HARD_BITBOARD_DEPTH, seed: int | None = None) ->
     return tactical_safety_net(engine.select)
 
 
+DecisionSource = Literal["book", "proven", "fallback"]
+
+
+@dataclass(frozen=True)
+class ExactDecision:
+    """How :class:`ExactAgent` chose its last move.
+
+    ``source`` is ``book`` (opening-book lookup), ``proven`` (the solver
+    finished a proof: ``outcome`` says which) or ``fallback`` (the budget
+    expired before any proof; the move only avoids an immediate loss).
+    """
+
+    move: int
+    source: DecisionSource
+    outcome: str | None
+    elapsed: float
+
+
+class ExactAgent:
+    """The ``impossible`` backend before the tactical safety net.
+
+    Callable as an :data:`Agent`. ``last_decision`` records the provenance
+    of the most recent move, so evaluation can count proofs that did not
+    fit the budget instead of guessing.
+    """
+
+    def __init__(
+        self,
+        time_budget: float = IMPOSSIBLE_TIME_BUDGET,
+        book: OpeningBook | None | Literal["default"] = "default",
+    ) -> None:
+        self.time_budget = time_budget
+        self.solver = PerfectSolver(table_size_bits=21)
+        self.book = default_book() if book == "default" else book
+        self.last_decision: ExactDecision | None = None
+
+    def __call__(self, board: Board, my_id: int, valid: list[int]) -> int:
+        start = time.perf_counter()
+        position = BitPosition.from_board(board, to_move=my_id)
+        if self.book is not None:
+            entry = self.book.lookup(position)
+            if entry is not None and entry.move in valid:
+                return self._decide(entry.move, "book", None, start)
+        budget = (
+            self.time_budget if position.moves >= EXACT_SOLVE_MIN_PLIES else OPENING_PROBE_BUDGET
+        )
+        result = self.solver.solve_root(position, time_budget=budget)
+        if result.move not in valid:
+            return self._decide(valid[0], "fallback", result.outcome, start)
+        return self._decide(
+            result.move, "proven" if result.proven else "fallback", result.outcome, start
+        )
+
+    def _decide(self, move: int, source: DecisionSource, outcome: str | None, start: float) -> int:
+        self.last_decision = ExactDecision(move, source, outcome, time.perf_counter() - start)
+        return move
+
+
 def exact_agent(
     time_budget: float = IMPOSSIBLE_TIME_BUDGET,
     seed: int | None = None,
@@ -92,20 +151,7 @@ def exact_agent(
     persist across the whole game, so later moves reuse earlier proofs.
     Deterministic; ``seed`` is accepted for registry uniformity and ignored.
     """
-    solver = PerfectSolver(table_size_bits=21)
-    opening = default_book() if book == "default" else book
-
-    def select(board: Board, my_id: int, valid: list[int]) -> int:
-        position = BitPosition.from_board(board, to_move=my_id)
-        if opening is not None:
-            entry = opening.lookup(position)
-            if entry is not None and entry.move in valid:
-                return entry.move
-        budget = time_budget if position.moves >= EXACT_SOLVE_MIN_PLIES else OPENING_PROBE_BUDGET
-        move = solver.solve_root(position, time_budget=budget).move
-        return move if move in valid else valid[0]
-
-    return tactical_safety_net(select)
+    return tactical_safety_net(ExactAgent(time_budget=time_budget, book=book))
 
 
 # The neural tier needs the model path at build time, so it's handled
@@ -193,6 +239,8 @@ __all__ = [
     "DIFFICULTY_NAMES",
     "Difficulty",
     "EXACT_SOLVE_MIN_PLIES",
+    "ExactAgent",
+    "ExactDecision",
     "HARD_BITBOARD_DEPTH",
     "IMPOSSIBLE_TIME_BUDGET",
     "OPENING_PROBE_BUDGET",

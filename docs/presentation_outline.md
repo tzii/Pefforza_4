@@ -126,14 +126,16 @@ opponent branches, ending at ply 17; the size: 533k positions in 950 KiB.
   position the AI can reach up to ply 17, for both colors.
 - After the book the Python solver proves a move whenever the proof fits
   the 3 s budget; interleaved root proofs make more of them fit. One
-  game-line position still needs 4.3 s, so the tier misses it.
+  game-line position still needs 4.3 s on a Ryzen 5 5600X, so the tier
+  misses it there.
 
 ### 8. "Perfect" is measured, not claimed
 
 **Claim:** an exact oracle grades every move of every tier.
 
 **Visual:** bar chart of value-preserving moves per tier on game lines:
-impossible 99.8% (545/546), neural 96.3%, hard 90.8%, medium 77.5%,
+impossible 545 or 546 of 546 depending on the CPU, neural 96.3%, hard
+90.8%, medium 77.5%,
 easy 65.6% (n = 546 each; neural is not held out).
 
 **Speaker notes:**
@@ -218,7 +220,8 @@ observed bugs into automated regressions.
 
 ### 14. The next step starts from real limits
 
-**Claim:** Pefforza plays 545 of 546 game-line moves perfectly; the
+**Claim:** Pefforza keeps the value in 545 or 546 of 546 game-line moves,
+depending on the CPU; the
 roadmap is about making that independent of the CPU and about the real
 world.
 
