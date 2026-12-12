@@ -12,9 +12,18 @@ dall'inizio alla fine ed estendere il sistema.
 ### Prerequisiti
 
 * Python 3.10, 3.11, 3.12 o 3.13.
-* Non serve un compilatore C/C++: PyTorch e OpenCV sono distribuiti come
-  wheel precompilate. (Per rigenerare i dati inclusi serve una build del
-  solver nativo - vedi
+* Un compilatore C è facoltativo. Per installare una versione rilasciata
+  non serve: il rilascio pubblica wheel precompilate con il solver
+  compilato per CPython 3.10-3.13 su Linux (x86_64, aarch64), Windows (x64)
+  e macOS (arm64, x86_64), e anche PyTorch e OpenCV sono distribuiti come
+  wheel. Un'installazione editable o da sorgente compila l'estensione C del
+  solver (`pefforza/_csolver.c`) se trova un compilatore (Visual Studio
+  Build Tools su Windows, gli strumenti a riga di comando di Xcode su
+  macOS, gcc o clang su Linux); senza, l'installazione riesce comunque e il
+  motore usa la ricerca in Python puro, più lenta. Per verificare:
+  `python -c "from pefforza.agent.search.perfect import c_solver_available; print(c_solver_available())"`;
+  dopo aver modificato il file C si ricompila con `pip install -e .`.
+  (Per rigenerare i dati inclusi serve una build del solver nativo - vedi
   [CONTRIBUTING.md](../../CONTRIBUTING.md#regenerating-bundled-data).)
 
 ### Configurazione dell'ambiente

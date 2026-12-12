@@ -20,9 +20,16 @@ python -m pytest --cov=pefforza
 
 CI runs the suite with ruff and mypy on Python 3.10-3.13 (Ubuntu) plus
 Windows and macOS, and enforces a coverage floor (`fail_under` in
-`pyproject.toml`, a ratchet that only goes up). A separate job builds the
-wheel, installs it in a clean venv and checks the console scripts, the
-bundled checkpoint and the opening book.
+`pyproject.toml`, a ratchet that only goes up). Every leg must build the
+compiled search core; one leg (Ubuntu, Python 3.10) runs the whole suite on
+the pure-Python search instead (`PEFFORZA_PURE_PYTHON=1`). A separate job
+builds the wheel, installs it in a clean venv and checks the console
+scripts, the bundled checkpoint, the opening book and the compiled core
+against the Python search (`scripts/check_csolver.py`), and also installs
+the sdist with no working C compiler to check that the pure-Python
+fallback installs and plays. The `wheels` job builds the release wheels
+with cibuildwheel on Linux (x86_64, aarch64), Windows and macOS (arm64,
+x86_64) and runs the same check on each.
 
 ### Test files
 
@@ -33,6 +40,7 @@ bundled checkpoint and the opening book.
 | [test_minimax.py](../tests/test_minimax.py) | Matrix baseline | Fixed-depth search, time budget, iterative deepening. |
 | [test_bitboard_search.py](../tests/test_bitboard_search.py) | `hard` engine | Differential tests against the matrix baseline (same score and move), with/without TT, under mirroring. |
 | [test_perfect_solver.py](../tests/test_perfect_solver.py), [test_exact_agent.py](../tests/test_exact_agent.py) | Exact solver | Exact scores, threat pruning, symmetry, anytime `solve_root` guarantees. |
+| [test_csolver.py](../tests/test_csolver.py) | Compiled search core | Same scores **and node counts** as the Python search on oracle and held-out positions (with a colliding 2^10 table and a 2^16 one), same `analyze` and `solve_root` decisions, node limits, deadlines, GIL release and refusal of concurrent calls, argument validation, backend selection, a broken extension logged. Skips without the extension unless `PEFFORZA_REQUIRE_CSOLVER=1` (set in CI). |
 | [test_opening_book.py](../tests/test_opening_book.py) | Opening book | Format round trip, mirrored lookups, corruption handling, **closure** (following its own book the AI never leaves it before ply 17, whatever the opponent plays), tier wiring. |
 | [test_oracle.py](../tests/test_oracle.py) | Exact oracle | Well-formed set, **every book move exactly optimal** against independent scores, `impossible` perfect on the endgame slice, CLI. |
 | [test_tromp.py](../tests/test_tromp.py) | External ground truth | Dataset checksums are enforced (a changed file is refused), the `.Z` decoder round-trips and rejects corrupt streams, row parsing rejects floating stones and won positions, Tromp's 67,557 positions are exactly the set Pefforza's rules generate, the book agrees with every label it covers, and a wrong book value or a wrong proof is counted. |

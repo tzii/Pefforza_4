@@ -55,6 +55,12 @@ jobs:
           python -m pip install -r requirements-dev.txt
           python -m pip install -e .
 
+      # The C search core is optional at install time (pure Python without a
+      # compiler), but every CI runner has a compiler: a missing extension
+      # here is a build bug.
+      - name: Compiled solver is built
+        run: python -c "from pefforza.agent.search.perfect import c_solver_available; assert c_solver_available()"
+
       - name: Ruff (lint)
         run: python -m ruff check .
 
@@ -71,6 +77,11 @@ jobs:
           PEFFORZA_TTS_BACKEND: "null"
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
+          # tests/test_csolver.py fails instead of skipping without the extension.
+          PEFFORZA_REQUIRE_CSOLVER: "1"
+          # One leg runs everything else on the pure-Python search, the
+          # fallback for installs without the extension.
+          PEFFORZA_PURE_PYTHON: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.10' && '1' || '' }}
 
   # Scorecard: every measured claim, re-measured on every pull request on the
   # CI runner (the slowest supported machine). The job summary shows the
@@ -104,6 +115,7 @@ jobs:
           python -m pip install --upgrade pip wheel
           python -m pip install -r requirements-dev.txt
           python -m pip install -e .
+          python -c "from pefforza.agent.search.perfect import c_solver_available; assert c_solver_available()"
 
       - name: README strength table matches the committed scorecard
         run: python -m pefforza.scorecard render README.md --scorecard benchmarks/scorecard.json --check
@@ -169,7 +181,7 @@ jobs:
             echo "::error::CHANGELOG.md has no dated '## [$version] - YYYY-MM-DD' section"
             exit 1
           fi
-          ls dist/pefforza-$version.tar.gz dist/pefforza-$version-py3-none-any.whl
+          ls dist/pefforza-$version.tar.gz dist/pefforza-$version-*.whl
 
       - name: Install wheel into a clean venv
         run: |
@@ -188,6 +200,7 @@ jobs:
           "$venv/pefforza-gui" --help
           "$venv/pefforza-physical" --help
           "$venv/python" -c "import pefforza, pathlib; assert 'site-packages' in pathlib.Path(pefforza.__file__).parts, pefforza.__file__"
+          "$venv/python" "$GITHUB_WORKSPACE/scripts/check_csolver.py"
           "$venv/python" -c "from pefforza.constants import DEFAULT_MODEL_PATH; assert DEFAULT_MODEL_PATH.is_file(), DEFAULT_MODEL_PATH"
           "$venv/python" -c "from pefforza.agent.search import default_book; book = default_book(); assert book is not None and len(book) > 100000"
           "$venv/python" -c "from pefforza.scorecard.tromp import load_tromp; assert len(load_tromp()) == 67557"
@@ -195,3 +208,64 @@ jobs:
           "$venv/python" -m pefforza.agent.evaluate --oracle --oracle-set heldout --oracle-stride 30 --difficulty medium
           "$venv/python" -m pefforza.agent.evaluate --oracle --difficulty medium --oracle-source random
           "$venv/python" -m pefforza.scorecard --profile smoke --out smoke-scorecard.json
+
+      # The compiled search core is optional: without a working C compiler
+      # the sdist must still install, and play on the pure-Python search.
+      - name: The sdist installs and plays without a C compiler
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m venv nocc
+          nocc/bin/python -m pip install --upgrade pip
+          CC=false CXX=false nocc/bin/python -m pip install --no-deps "$GITHUB_WORKSPACE"/dist/pefforza-*.tar.gz
+          nocc/bin/python -m pip install "numpy>=1.26,<3"
+          nocc/bin/python -c "
+          from pefforza.agent.search import BitPosition
+          from pefforza.agent.search.perfect import PerfectSolver, c_solver_available
+          assert not c_solver_available(), 'the extension was built with CC=false'
+          solver = PerfectSolver(16)
+          assert solver.backend == 'python', solver.backend
+          pos = BitPosition.from_moves([3, 1, 1, 3, 3, 4, 3, 4, 3, 3, 4, 4, 6, 1, 4, 2, 4, 6, 2, 2])
+          print('pure-Python search:', solver.solve(pos, weak=True))
+          "
+
+  # Prebuilt wheels with the compiled solver, built exactly as the Release
+  # workflow builds them (cibuildwheel, configured in pyproject.toml): every
+  # supported Python version on every release runner, so a release never
+  # meets a build failure first. The Python 3.12 wheel is installed without
+  # its heavy dependencies (the search needs only NumPy) and checked against
+  # the pure-Python search: same scores, same node counts. (The Release
+  # workflow checks every version.)
+  wheels:
+    name: Wheels with compiled solver (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest, macos-15-intel]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Build the wheels
+        uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
+        env:
+          CIBW_ARCHS: native
+        with:
+          output-dir: wheelhouse
+
+      - name: Install it and check the compiled solver
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m venv wheel-check
+          if [ -x wheel-check/bin/python ]; then py=wheel-check/bin/python; else py=wheel-check/Scripts/python.exe; fi
+          "$py" -m pip install --upgrade pip
+          "$py" -m pip install --no-deps --no-index --only-binary :all: --find-links "$GITHUB_WORKSPACE/wheelhouse" pefforza
+          "$py" -m pip install "numpy>=1.26,<3"
+          "$py" "$GITHUB_WORKSPACE/scripts/check_csolver.py"

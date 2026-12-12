@@ -52,6 +52,7 @@ python -m pefforza.agent.evaluate --oracle --difficulty impossible   # strength 
 
 - **Single source of truth** for board geometry and player IDs lives in `pefforza/constants.py`. Don't redeclare `ROWS`, `COLS`, `WIN_LENGTH`, or model paths elsewhere.
 - **Pure game logic** (`check_winner`, `swap_perspective`, etc.) lives in `pefforza/rules.py`. Reuse it from entrypoints and the env.
+- **Compiled search**: `pefforza/_csolver.c` is a line-for-line port of `PerfectSolver._negamax` and its transposition table. Change both together; `tests/test_csolver.py` requires identical node counts and values. The extension is optional at install time, so the Python search must keep working on its own (`PEFFORZA_PURE_PYTHON=1`).
 - **Player ID convention**:
   - Env / model: `1 = self/agent perspective`, `2 = opponent`.
   - Vision: `1 = red token`, `2 = yellow token`.

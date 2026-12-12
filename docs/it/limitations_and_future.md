@@ -43,25 +43,26 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    una partita già iniziata (ad esempio su una scacchiera fisica dove
    qualcun altro ha giocato l'apertura), le posizioni poco profonde possono
    non essere dimostrabili entro il budget e la mossa è il ripiego
-   tatticamente sicuro. Nelle esecuzioni misurate finora hanno conservato
-   il valore tra 166 e 171 delle 183 posizioni casuali dell'oracolo; il
-   numero dipende da quante dimostrazioni finiscono in tempo, quindi dalla
-   CPU e dall'esecuzione. Le tabelle del README, generate da
+   tatticamente sicuro. Con la ricerca compilata, 175 delle 183 posizioni
+   casuali dell'oracolo hanno conservato il valore, sia sul runner di CI sia
+   su un Ryzen 5 5600X; gli 8 errori sono posizioni tra i ply 3 e 9 la cui
+   dimostrazione non rientra nel budget. Il numero dipende da quante
+   dimostrazioni finiscono in tempo, quindi dalla CPU e dall'esecuzione. Le tabelle del README, generate da
    `benchmarks/scorecard.json`, riportano i dati del runner di CI, comprese
    le 3.000 posizioni fuori dal book del set held-out. Ogni mossa di ripiego
    viene registrata nel log a livello INFO
    (`impossible: no proof within ... s at ply ...`), così una partita mostra
    quando il livello non stava giocando una mossa dimostrata.
-2. **Dimostrazioni che dipendono dalla CPU anche sulle linee di gioco**:
+2. **Senza la ricerca compilata, le dimostrazioni dipendono dalla CPU**:
    oltre il book una mossa è dimostrata solo se la dimostrazione rientra nel
-   budget di 3 s. Una delle 546 posizioni delle linee di gioco dell'oracolo
-   (`444443333147667773`) richiede 4,3 s su un Ryzen 5 5600X, quindi il
-   livello gioca il ripiego e perde una partita vinta. Sui runner di CI di
-   GitHub, quattro esecuzioni dello stesso codice del motore l'hanno
-   dimostrata in tempo due volte e mancata due volte, una delle quali sullo
-   stesso modello di CPU (Intel Xeon Platinum 8573C) che l'aveva
-   dimostrata: è proprio al limite del budget. Macchine più lente possono
-   sbagliarne di più.
+   budget di 3 s. Con la ricerca compilata la mossa più lenta delle linee di
+   gioco dell'oracolo richiede 0,008 s sul runner di CI e la più lenta del
+   set held-out 1,7 s (tabelle del README). La ricerca in Python puro, usata
+   quando l'estensione non è stata compilata o con `PEFFORZA_PURE_PYTHON=1`,
+   è molto più lenta: lì una posizione delle linee di gioco
+   (`444443333147667773`, circa 7 ms in C) richiede 4,3 s su un Ryzen 5
+   5600X e finisce al ripiego, e sul runner di CI 27 delle 1.000 posizioni
+   held-out hanno perso il valore.
 3. **Vittoria più rapida oltre il book**: oltre il ply 17 il solver è
    "debole" (vittoria / pareggio / sconfitta), quindi una partita vinta resta
    sempre vinta ma non sempre per la via più rapida (circa il 73% di mosse

@@ -61,12 +61,15 @@ class Row:
 
 
 def _same_machine(base: dict[str, Any], head: dict[str, Any]) -> bool:
+    """Same hardware and the same search backend, so timings are comparable."""
     try:
-        return bool(
+        same_hardware = (
             base["meta"]["machine"]["fingerprint"] == head["meta"]["machine"]["fingerprint"]
         )
     except KeyError:
         return False
+    backend = "solver_backend"
+    return bool(same_hardware and base["meta"].get(backend) == head["meta"].get(backend))
 
 
 def _judge(base: Metric, head: Metric, same_machine: bool) -> tuple[str, str]:
@@ -201,9 +204,12 @@ def to_markdown(base: dict[str, Any], head: dict[str, Any], rows: list[Row]) -> 
         git = meta.get("git", {}) or {}
         machine = meta.get("machine", {}) or {}
         sha = (git.get("sha") or "unknown")[:10] + (" (dirty)" if git.get("dirty") else "")
+        backend = meta.get("solver_backend")
         return (
             f"`{sha}`, profile `{meta.get('profile')}`, {machine.get('cpu')} "
-            f"({machine.get('os')}, Python {machine.get('python')})"
+            f"({machine.get('os')}, Python {machine.get('python')}"
+            + (f", {backend} solver" if backend else "")
+            + ")"
         )
 
     bad = regressions(rows)
