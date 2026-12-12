@@ -49,6 +49,9 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
   as the scorecard's samples do.
 - A rate with no failure records `failure_upper95`, the exact one-sided 95%
   bound on the failure rate (about 3/n).
+- `impossible` logs every move whose proof did not finish within the
+  budget (INFO: `impossible: no proof within ... s at ply ...; playing the
+  tactically-safe fallback, column ...`).
 
 ### Changed
 

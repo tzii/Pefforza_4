@@ -39,8 +39,11 @@ limits, the improvement roadmap, and a glossary of project terms.
    the tactically-safe fallback. Between 166 and 171 of the oracle's 183
    random positions kept their value in the runs measured so far; the count
    depends on how many proofs finish in time, so on the CPU and the run.
-   The README table, generated from `benchmarks/scorecard.json`, gives the
-   CI runner's figure.
+   The README tables, generated from `benchmarks/scorecard.json`, give the
+   CI runner's figures, including the held-out set's 3,000 off-book
+   positions. Every fallback move is logged at INFO level
+   (`impossible: no proof within ... s at ply ...`), so a game shows when
+   the tier was not playing a proven move.
 2. **CPU-dependent proofs on game lines too**: past the book a move is
    proven only when the proof fits the 3 s budget. One of the oracle's 546
    game-line positions (`444443333147667773`) needs 4.3 s on a Ryzen 5

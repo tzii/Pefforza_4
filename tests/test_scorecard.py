@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 from pathlib import Path
 
 import pytest
@@ -153,7 +154,8 @@ def test_instrumented_impossible_reports_provenance():
     assert agent.source == "safety_net"
 
 
-def test_exact_agent_records_book_proof_and_fallback():
+def test_exact_agent_records_book_proof_and_fallback(caplog):
+    caplog.set_level(logging.INFO, logger="pefforza.agent.difficulty")
     agent = ExactAgent(time_budget=5.0)
     agent(BitPosition.empty().to_board(), 1, list(range(7)))
     assert agent.last_decision is not None and agent.last_decision.source == "book"
@@ -166,8 +168,12 @@ def test_exact_agent_records_book_proof_and_fallback():
 
     # Off book (no book) and below the proof floor: a 50 ms probe, then fallback.
     bookless = ExactAgent(time_budget=5.0, book=None)
+    assert not caplog.records  # book and proof moves are not logged
     bookless(BitPosition.empty().to_board(), 1, list(range(7)))
     assert bookless.last_decision is not None and bookless.last_decision.source == "fallback"
+    # Every unfinished proof is logged.
+    (record,) = caplog.records
+    assert record.getMessage().startswith("impossible: no proof within 0.05 s at ply 0;")
 
 
 def test_rate_metric_shape():
