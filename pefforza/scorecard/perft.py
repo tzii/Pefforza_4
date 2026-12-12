@@ -37,6 +37,33 @@ OEIS_URL = "https://oeis.org/A212693"
 _COLUMNS = tuple(zip(BOTTOM_MASKS, COLUMN_MASKS, TOP_MASKS, strict=True))
 
 
+def _successors(frontier: set[tuple[int, int]]) -> set[tuple[int, int]]:
+    successors: set[tuple[int, int]] = set()
+    for current, mask in frontier:
+        opponent = current ^ mask
+        if has_alignment(opponent):
+            continue
+        for bottom, column, top in _COLUMNS:
+            if not mask & top:
+                successors.add((opponent, mask | ((mask + bottom) & column)))
+    return successors
+
+
+def positions_at(ply: int) -> set[tuple[int, int]]:
+    """Every legal position after exactly ``ply`` plies, as ``(current, mask)``.
+
+    ``current`` holds the stones of the side to move (the
+    :class:`~pefforza.agent.search.bitboard.BitPosition` convention).
+    Positions in which the previous mover has just won are included.
+    """
+    if ply < 0:
+        raise ValueError("ply must be >= 0")
+    frontier: set[tuple[int, int]] = {(0, 0)}
+    for _ in range(ply):
+        frontier = _successors(frontier)
+    return frontier
+
+
 def count_positions(max_ply: int) -> list[int]:
     """Number of distinct legal positions after 0..``max_ply`` plies.
 
@@ -49,18 +76,9 @@ def count_positions(max_ply: int) -> list[int]:
     frontier: set[tuple[int, int]] = {(0, 0)}
     for ply in range(max_ply + 1):
         counts.append(len(frontier))
-        if ply == max_ply:
-            break
-        successors: set[tuple[int, int]] = set()
-        for current, mask in frontier:
-            opponent = current ^ mask
-            if has_alignment(opponent):
-                continue
-            for bottom, column, top in _COLUMNS:
-                if not mask & top:
-                    successors.add((opponent, mask | ((mask + bottom) & column)))
-        frontier = successors
+        if ply < max_ply:
+            frontier = _successors(frontier)
     return counts
 
 
-__all__ = ["OEIS_A212693", "OEIS_URL", "count_positions"]
+__all__ = ["OEIS_A212693", "OEIS_URL", "count_positions", "positions_at"]

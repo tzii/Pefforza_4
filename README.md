@@ -80,6 +80,7 @@ Plain requirements files work too: `pip install -r requirements-dev.txt`
   - `agent/search/` — bitboards, the `hard` alpha-beta engine, the exact solver and the opening book.
   - `agent/oracle.py` — exact-oracle grading of any agent.
   - `agent/data/` — the opening book and the oracle set; `agent/models/` — the neural checkpoint.
+  - `scorecard/` — `python -m pefforza.scorecard`: every measured claim, compared and rendered into this README; `scorecard/ground-truth/` — datasets from outside the project, each with its license and checksum.
   - `agent/networks.py`, `agent/train.py` — CNN policy, solver distillation and PPO.
   - `envs/connect4_env.py` — Gymnasium environment.
   - `vision/` — board localization, adaptive classification, reading validation, diagnostics.
@@ -126,7 +127,7 @@ positions (n = 183) come from two noisy players and are mostly off-book.
 | `medium` | 423/546 = 77.5% (73.8-80.8%) | 153/183 = 83.6% (77.6-88.3%) | 296/546 = 54.2% (50.0-58.3%) |
 | `easy` | 358/546 = 65.6% (61.5-69.4%) | 116/183 = 63.4% (56.2-70.0%) | 181/546 = 33.2% (29.3-37.2%) |
 
-Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `27fe4ea502` on AMD EPYC 9V74 80-Core Processor (Linux, Python 3.12.16, GitHub Actions), 2026-12-11.
+Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `8adc4e297a` on AMD EPYC 9V74 80-Core Processor (Linux, Python 3.12.16, GitHub Actions), 2026-12-11.
 
 On that machine, with a 3 s budget per move, 0 of its 546 game-line moves came from the budget fallback and 74 of its 183 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
 <!-- scorecard:strength:end -->
@@ -153,6 +154,28 @@ distinct games, one per color. It draws `hard` with both colors.
 [^leak]: Not a held-out measurement: 395 of the 729 oracle positions (340
     game-line, 55 random) also appear, up to mirroring, in the 308k-position
     set the bundled network was trained on.
+
+#### Checked against data from outside the project
+
+The oracle is labelled by the same native solver that built the opening
+book, so a mistake they share would go unnoticed. These checks compare
+Pefforza with counts and labels computed by other people:
+
+<!-- scorecard:ground-truth:begin -->
+| Check | Against | Result |
+|---|---|---:|
+| Legal positions after each ply, 0 to 10 | [OEIS A212693](https://oeis.org/A212693) | pass |
+| Every 8-ply position with no win and no forced move, up to mirroring | Tromp's database[^tromp], 67,557 positions | pass |
+| Opening book: win/draw/loss of the database positions it holds | Tromp's database | 461/461 = 100% (99.2-100%) |
+| Exact solver: win/draw/loss proven within 3 s | every 675th database position (n = 101) | 14/101 = 13.9% (8.4-21.9%) |
+
+Of those 101 solver positions, 87 did not finish within the budget and 0 were proven wrong.
+<!-- scorecard:ground-truth:end -->
+
+[^tromp]: John Tromp's Connect-4 database (1995), UCI Machine Learning
+    Repository dataset 26, [doi:10.24432/C59P43](https://doi.org/10.24432/C59P43),
+    licensed CC BY 4.0. It ships unmodified, with its checksum and license
+    notice, in [`pefforza/scorecard/ground-truth/uci-connect-4/`](https://github.com/tzii/Pefforza_4/tree/main/pefforza/scorecard/ground-truth/uci-connect-4).
 
 Details: [search engine notes](https://github.com/tzii/Pefforza_4/blob/main/docs/search_engine.md).
 
@@ -299,6 +322,11 @@ the AI plays Yellow, translate between the two views with
 Released under the [GNU Affero General Public License v3.0 or later](https://github.com/tzii/Pefforza_4/blob/main/LICENSE).
 See `LICENSE` for the full text. The bundled opening book and oracle set were
 generated with [Pascal Pons' Connect Four solver](https://github.com/PascalPons/connect4)
-(AGPL-3.0). Contributor guidance lives in
+(AGPL-3.0). John Tromp's Connect-4 database
+([UCI #26](https://archive.ics.uci.edu/dataset/26/connect+4),
+[doi:10.24432/C59P43](https://doi.org/10.24432/C59P43)), used by the
+scorecard and shipped unmodified in `pefforza/scorecard/ground-truth/uci-connect-4/`,
+is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Contributor guidance lives in
 [CONTRIBUTING.md](https://github.com/tzii/Pefforza_4/blob/main/CONTRIBUTING.md) and
 [AGENTS.md](https://github.com/tzii/Pefforza_4/blob/main/AGENTS.md).

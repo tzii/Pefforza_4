@@ -168,11 +168,19 @@ jobs:
           .venv-dist-test/bin/pip install --upgrade pip
           .venv-dist-test/bin/pip install dist/*.whl
 
-      - name: Smoke test entrypoints and bundled model
+      # Run outside the checkout: `python -c` and `python -m` put the current
+      # directory first on sys.path, which would import the source tree
+      # instead of the installed wheel.
+      - name: Smoke test entrypoints and bundled data
+        working-directory: ${{ runner.temp }}
         run: |
-          .venv-dist-test/bin/pefforza-cli --help
-          .venv-dist-test/bin/pefforza-gui --help
-          .venv-dist-test/bin/pefforza-physical --help
-          .venv-dist-test/bin/python -c "from pefforza.constants import DEFAULT_MODEL_PATH; assert DEFAULT_MODEL_PATH.is_file(), DEFAULT_MODEL_PATH"
-          .venv-dist-test/bin/python -c "from pefforza.agent.search import default_book; book = default_book(); assert book is not None and len(book) > 100000"
-          .venv-dist-test/bin/python -m pefforza.agent.evaluate --oracle --difficulty medium --oracle-source random
+          venv="$GITHUB_WORKSPACE/.venv-dist-test/bin"
+          "$venv/pefforza-cli" --help
+          "$venv/pefforza-gui" --help
+          "$venv/pefforza-physical" --help
+          "$venv/python" -c "import pefforza, pathlib; assert 'site-packages' in pathlib.Path(pefforza.__file__).parts, pefforza.__file__"
+          "$venv/python" -c "from pefforza.constants import DEFAULT_MODEL_PATH; assert DEFAULT_MODEL_PATH.is_file(), DEFAULT_MODEL_PATH"
+          "$venv/python" -c "from pefforza.agent.search import default_book; book = default_book(); assert book is not None and len(book) > 100000"
+          "$venv/python" -c "from pefforza.scorecard.tromp import load_tromp; assert len(load_tromp()) == 67557"
+          "$venv/python" -m pefforza.agent.evaluate --oracle --difficulty medium --oracle-source random
+          "$venv/python" -m pefforza.scorecard --profile smoke --out smoke-scorecard.json

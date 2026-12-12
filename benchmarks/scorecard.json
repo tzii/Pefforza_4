@@ -6,7 +6,7 @@
     "impossible_time_budget": 3.0,
     "pefforza_version": "0.6.0",
     "git": {
-      "sha": "27fe4ea502c0b020f19147e83d8533062dbf3f84",
+      "sha": "8adc4e297a343f9bf3e42d3ef6803ce077860af3",
       "dirty": false
     },
     "machine": {
@@ -19,8 +19,8 @@
       "ci": true,
       "fingerprint": "Linux|AMD EPYC 9V74 80-Core Processor|4|py3.12"
     },
-    "started_utc": "2026-12-11T18:04:50+00:00",
-    "duration_seconds": 94.4,
+    "started_utc": "2026-12-11T18:13:32+00:00",
+    "duration_seconds": 366.4,
     "native_solver": {
       "repository": "https://github.com/PascalPons/connect4",
       "commit": "d6ba50d8aaf2308c769d9bf2abd42d90f34baf41",
@@ -30,7 +30,8 @@
     "data": {
       "oracle_positions.json": "c1d9a2d9daeebb9d3a47c5883a5f14adae5d8cb8d41c114b9ce3018ac3fc0895",
       "opening_book.xz": "ff0f12f8238533e1f4d46d76f063d3d46f90bf3f0733e64253fba66bdcdfa284",
-      "notebook_model.zip": "99f09073a619e56a3fb3342719f9c870fb480f20e53f0706899a2177384ccdee"
+      "notebook_model.zip": "99f09073a619e56a3fb3342719f9c870fb480f20e53f0706899a2177384ccdee",
+      "uci-connect-4/connect+4.zip": "81cc51ce1556f1f927bf0d6f3f16f61e277bb8647c5a49426d272b792a30a205"
     }
   },
   "metrics": {
@@ -132,27 +133,27 @@
     },
     "oracle.line.impossible.latency_p95": {
       "kind": "seconds",
-      "value": 0.0056,
+      "value": 0.0055,
       "better": "lower",
       "deterministic": false,
       "ci95": [
         0.0018,
-        0.0153
+        0.0151
       ]
     },
     "oracle.line.impossible.latency_p99": {
       "kind": "seconds",
-      "value": 0.3226,
+      "value": 0.3193,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.1498,
-        2.6973
+        0.1461,
+        2.6951
       ]
     },
     "oracle.line.impossible.latency_max": {
       "kind": "seconds",
-      "value": 2.6973,
+      "value": 2.6951,
       "better": "lower",
       "deterministic": false,
       "limit": 3.0
@@ -227,21 +228,21 @@
     },
     "oracle.random.impossible.latency_p50": {
       "kind": "seconds",
-      "value": 0.03,
+      "value": 0.0307,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.0056,
+        0.0058,
         0.0504
       ]
     },
     "oracle.random.impossible.latency_p95": {
       "kind": "seconds",
-      "value": 1.9508,
+      "value": 2.0119,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.2791,
+        0.288,
         3.0008
       ]
     },
@@ -1099,6 +1100,63 @@
         "427444224666264663723255533715731731511",
         "444643443361663327117137511722225256657"
       ]
+    },
+    "tromp.positions_match_rules": {
+      "kind": "check",
+      "value": true,
+      "rows": 67557,
+      "distinct": 67557,
+      "generated": 67557,
+      "classes": {
+        "win": 44473,
+        "draw": 6449,
+        "loss": 16635
+      },
+      "source": "https://archive.ics.uci.edu/dataset/26/connect+4"
+    },
+    "tromp.book.wdl_match": {
+      "kind": "rate",
+      "k": 461,
+      "n": 461,
+      "value": 1.0,
+      "ci95": [
+        0.991736,
+        1.0
+      ],
+      "better": "higher",
+      "deterministic": true
+    },
+    "tromp.solver.wdl_match": {
+      "kind": "rate",
+      "k": 14,
+      "n": 101,
+      "value": 0.138614,
+      "ci95": [
+        0.0844,
+        0.219311
+      ],
+      "better": "higher",
+      "deterministic": false
+    },
+    "tromp.solver.wrong": {
+      "kind": "count",
+      "value": 0,
+      "better": "lower",
+      "deterministic": true
+    },
+    "tromp.solver.unfinished": {
+      "kind": "count",
+      "value": 87,
+      "better": "lower",
+      "deterministic": false
+    },
+    "tromp.solver.sample": {
+      "kind": "info",
+      "value": {
+        "stride": 675,
+        "time_budget": 3.0,
+        "wrong_lines": []
+      }
     }
   }
 }
