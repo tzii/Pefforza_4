@@ -17,10 +17,17 @@ from typing import Any
 import pefforza
 from pefforza.agent.difficulty import IMPOSSIBLE_TIME_BUDGET, build_opponent
 from pefforza.agent.evaluate import Agent
-from pefforza.agent.oracle import DEFAULT_ORACLE_PATH, OraclePosition, load_oracle_positions
+from pefforza.agent.oracle import (
+    DEFAULT_HELDOUT_PATH,
+    DEFAULT_ORACLE_PATH,
+    OraclePosition,
+    load_oracle_positions,
+)
 from pefforza.agent.search.book import DEFAULT_BOOK_PATH
 from pefforza.constants import DEFAULT_MODEL_PATH
-from pefforza.scorecard.grading import grade, instrumented_impossible, latency, rate
+from pefforza.scorecard.grading import Grading, grade, instrumented_impossible, latency, rate
+from pefforza.scorecard.heldout import default_heldout, leakage_metrics
+from pefforza.scorecard.leakage import DEFAULT_TRAINING_KEYS_PATH
 from pefforza.scorecard.perft import OEIS_A212693, OEIS_URL, count_positions
 from pefforza.scorecard.pons import DATASET_DIR as PONS_DIR
 from pefforza.scorecard.pons import pons_metrics
@@ -40,8 +47,24 @@ NATIVE_SOLVER = {
     "role": "generated the bundled opening book and oracle set",
 }
 
-TIERS = ("impossible", "neural", "hard", "medium", "easy")
+# `neural` is not graded on the oracle: its network was trained on part of
+# it. It is graded on the held-out set with the other tiers.
+ORACLE_TIERS = ("impossible", "hard", "medium", "easy")
 SOURCES = ("line", "random")
+
+# Metrics this scorecard no longer produces, by name prefix, and why. Compare
+# reports their disappearance as "retired" with the reason, not as a
+# regression; removing any other metric still fails.
+RETIRED = {
+    "oracle.line.neural.": (
+        "not held out: the network was trained on part of the oracle; "
+        "neural is graded on the held-out set (heldout.neural.*)"
+    ),
+    "oracle.random.neural.": (
+        "not held out: the network was trained on part of the oracle; "
+        "neural is graded on the held-out set (heldout.neural.*)"
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -50,7 +73,7 @@ class Profile:
 
     name: str
     perft_max_ply: int
-    tiers: tuple[str, ...]
+    tiers: tuple[str, ...]  # graded on the oracle
     oracle_stride: int = 1  # grade every n-th oracle position of each source
     impossible_budget: float = IMPOSSIBLE_TIME_BUDGET
     # Solve every n-th position of Tromp's database (None: skip the database).
@@ -58,6 +81,9 @@ class Profile:
     # Solve every n-th position of each named Pons set (empty: skip them, and
     # skip the download they need).
     pons_strides: tuple[tuple[str, int], ...] = ()
+    # Grade each named tier on every n-th held-out position (empty: skip the
+    # held-out set and its leakage check).
+    heldout_strides: tuple[tuple[str, int], ...] = ()
 
 
 # Pons' easy sets are solved in full; the harder ones are sampled so the
@@ -71,6 +97,16 @@ FULL_PONS_STRIDES = (
     ("Test_L1_R3", 20),
 )
 
+# `impossible` takes about 0.3 s per held-out position, so it gets every 3rd
+# (1,000 positions, about 5 minutes); the other tiers get all of them.
+FULL_HELDOUT_STRIDES = (
+    ("impossible", 3),
+    ("neural", 1),
+    ("hard", 1),
+    ("medium", 1),
+    ("easy", 1),
+)
+
 
 PROFILES: dict[str, Profile] = {
     # Every tier as shipped; CI runs this on every pull request. The exact
@@ -79,9 +115,10 @@ PROFILES: dict[str, Profile] = {
     "full": Profile(
         "full",
         perft_max_ply=10,
-        tiers=TIERS,
+        tiers=ORACLE_TIERS,
         tromp_stride=675,
         pons_strides=FULL_PONS_STRIDES,
+        heldout_strides=FULL_HELDOUT_STRIDES,
     ),
     # A few seconds, for tests of the scorecard itself; not comparable.
     "smoke": Profile(
@@ -91,6 +128,7 @@ PROFILES: dict[str, Profile] = {
         oracle_stride=40,
         impossible_budget=0.2,
         tromp_stride=20_000,
+        heldout_strides=(("impossible", 300), ("medium", 30)),
     ),
 }
 
@@ -196,53 +234,66 @@ def _agent(tier: str, profile: Profile) -> Agent:
     return build_opponent(tier, seed=0)
 
 
+def _graded_metrics(
+    prefix: str, tier: str, positions: list[OraclePosition], profile: Profile
+) -> dict[str, dict[str, object]]:
+    # A fresh agent per population matches one `evaluate --oracle` run.
+    agent = _agent(tier, profile)
+    start = time.perf_counter()
+    graded: Grading = grade(agent, positions)
+    logger.info("%-26s %4d positions in %.1fs", prefix, graded.n, time.perf_counter() - start)
+    sources = graded.sources()
+    fallbacks = sources.get("fallback", 0)
+    # Without a budget fallback every move is reproducible bit for bit;
+    # with one, the result depends on how fast the CPU is.
+    deterministic = fallbacks == 0
+    critical = [m for m in graded.moves if m.critical]
+    metrics: dict[str, dict[str, object]] = {
+        f"{prefix}.value_preserving": rate(
+            sum(m.preserving for m in graded.moves), graded.n, deterministic=deterministic
+        ),
+        f"{prefix}.value_preserving_critical": rate(
+            sum(m.preserving for m in critical), len(critical), deterministic=deterministic
+        ),
+        f"{prefix}.exactly_optimal": rate(
+            sum(m.optimal for m in graded.moves), graded.n, deterministic=deterministic
+        ),
+        f"{prefix}.misses": {"kind": "info", "value": graded.misses()},
+    }
+    if tier == "impossible":
+        metrics[f"{prefix}.unfinished_proofs"] = {
+            "kind": "count",
+            "value": fallbacks,
+            "better": "lower",
+            "deterministic": False,
+        }
+        metrics[f"{prefix}.decisions"] = {"kind": "info", "value": sources}
+        seconds = [m.seconds for m in graded.moves]
+        for name, metric in latency(seconds, budget=profile.impossible_budget).items():
+            metrics[f"{prefix}.{name}"] = metric
+    return metrics
+
+
 def _oracle_metrics(profile: Profile) -> dict[str, dict[str, object]]:
     everything = load_oracle_positions()
     metrics: dict[str, dict[str, object]] = {}
     for tier in profile.tiers:
         for source in SOURCES:
-            positions: list[OraclePosition] = [p for p in everything if p.source == source]
-            positions = positions[:: profile.oracle_stride]
-            # A fresh agent per population matches
-            # `evaluate --oracle --difficulty <tier> --oracle-source <source>`.
-            agent = _agent(tier, profile)
-            start = time.perf_counter()
-            graded = grade(agent, positions)
-            logger.info(
-                "oracle %-6s %-10s %d positions in %.1fs",
-                source,
-                tier,
-                graded.n,
-                time.perf_counter() - start,
-            )
-            sources = graded.sources()
-            fallbacks = sources.get("fallback", 0)
-            # Without a budget fallback every move is reproducible bit for bit;
-            # with one, the result depends on how fast the CPU is.
-            deterministic = fallbacks == 0
-            prefix = f"oracle.{source}.{tier}"
-            critical = [m for m in graded.moves if m.critical]
-            metrics[f"{prefix}.value_preserving"] = rate(
-                sum(m.preserving for m in graded.moves), graded.n, deterministic=deterministic
-            )
-            metrics[f"{prefix}.value_preserving_critical"] = rate(
-                sum(m.preserving for m in critical), len(critical), deterministic=deterministic
-            )
-            metrics[f"{prefix}.exactly_optimal"] = rate(
-                sum(m.optimal for m in graded.moves), graded.n, deterministic=deterministic
-            )
-            metrics[f"{prefix}.misses"] = {"kind": "info", "value": graded.misses()}
-            if tier == "impossible":
-                metrics[f"{prefix}.unfinished_proofs"] = {
-                    "kind": "count",
-                    "value": fallbacks,
-                    "better": "lower",
-                    "deterministic": False,
-                }
-                metrics[f"{prefix}.decisions"] = {"kind": "info", "value": sources}
-                seconds = [m.seconds for m in graded.moves]
-                for name, metric in latency(seconds, budget=profile.impossible_budget).items():
-                    metrics[f"{prefix}.{name}"] = metric
+            positions = [p for p in everything if p.source == source][:: profile.oracle_stride]
+            metrics.update(_graded_metrics(f"oracle.{source}.{tier}", tier, positions, profile))
+    return metrics
+
+
+def _heldout_metrics(profile: Profile) -> dict[str, dict[str, object]]:
+    heldout = default_heldout()
+    metrics = leakage_metrics(heldout)
+    for tier, stride in profile.heldout_strides:
+        positions = list(heldout.positions[::stride])
+        metrics.update(_graded_metrics(f"heldout.{tier}", tier, positions, profile))
+        metrics[f"heldout.{tier}.sample"] = {
+            "kind": "info",
+            "value": {"stride": stride, "of": len(heldout.positions)},
+        }
     return metrics
 
 
@@ -260,6 +311,8 @@ def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
         metrics.update(
             pons_metrics(strides=dict(profile.pons_strides), time_budget=profile.impossible_budget)
         )
+    if profile.heldout_strides:
+        metrics.update(_heldout_metrics(profile))
     return {
         "schema": SCHEMA_VERSION,
         "meta": {
@@ -272,8 +325,11 @@ def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
             "started_utc": started.isoformat(timespec="seconds"),
             "duration_seconds": round(time.perf_counter() - clock, 1),
             "native_solver": NATIVE_SOLVER,
+            "retired": RETIRED,
             "data": {
                 "oracle_positions.json": _sha256(DEFAULT_ORACLE_PATH, text=True),
+                "heldout_positions.json": _sha256(DEFAULT_HELDOUT_PATH, text=True),
+                "neural_training_keys.xz": _sha256(DEFAULT_TRAINING_KEYS_PATH),
                 "opening_book.xz": _sha256(DEFAULT_BOOK_PATH),
                 "notebook_model.zip": _sha256(Path(DEFAULT_MODEL_PATH)),
                 "uci-connect-4/connect+4.zip": _sha256(TROMP_ARCHIVE),
@@ -286,7 +342,9 @@ def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
 
 __all__ = [
     "NATIVE_SOLVER",
+    "ORACLE_TIERS",
     "PROFILES",
+    "RETIRED",
     "Profile",
     "SCHEMA_VERSION",
     "git_info",

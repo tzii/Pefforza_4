@@ -144,10 +144,10 @@ l'avversario si ramifica, fino al ply 17; dimensione: 533k posizioni in
 **Claim:** un oracolo esatto valuta ogni mossa di ogni livello.
 
 **Visuale:** grafico a barre delle mosse che conservano il valore sulle
-linee di gioco: impossible 545 o 546 su 546 a seconda della CPU, neural
-96,3%, hard 90,8%,
-medium 77,5%, easy 65,6% (n = 546 ciascuno; neural non è misurato su dati
-esclusi dall'addestramento).
+linee di gioco: impossible 545 o 546 su 546 a seconda della CPU, hard
+90,8%, medium 77,5%, easy 65,6% (n = 546 ciascuno). `neural` compare invece
+sul set held-out (README), perché la sua rete è stata addestrata su parte
+dell'oracolo.
 
 **Note speaker:**
 - 729 posizioni con il punteggio esatto di ogni colonna.

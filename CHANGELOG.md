@@ -34,9 +34,29 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
   not shipped: `pefforza/scorecard/ground-truth/pons-benchmark/` pins their
   SHA-256s and the scorecard downloads them into a local cache
   (`PEFFORZA_CACHE_DIR` overrides its location), refusing any other bytes.
+- **Held-out set** (`pefforza/agent/data/heldout_positions.json`): 3,000
+  off-book mid-game positions with exact scores, none of which - up to
+  mirroring - is on the opening book's lines, in the neural network's
+  training set or in the oracle. The scorecard grades every tier on it and
+  proves the disjointness on every run (`heldout.disjoint`), and
+  `tests/test_heldout.py` fails when the book, the oracle, the network or
+  its training set changes without the set being rebuilt. Built by
+  `scripts/build_heldout_set.py`; the training set's canonical keys are
+  kept in `pefforza/agent/data/neural_training_keys.xz`
+  (`scripts/build_training_keys.py`).
+- `python -m pefforza.agent.evaluate --oracle --oracle-set heldout` grades a
+  tier on the held-out set; `--oracle-stride N` grades every N-th position,
+  as the scorecard's samples do.
+- A rate with no failure records `failure_upper95`, the exact one-sided 95%
+  bound on the failure rate (about 3/n).
 
 ### Changed
 
+- `neural` is no longer graded on the oracle, because its network was
+  trained on part of it; the README's strength table drops its row and the
+  held-out table reports it instead. The scorecard declares the
+  `oracle.*.neural.*` metrics retired (`meta.retired`), and `compare` lists
+  a declared retirement with its reason instead of failing on it.
 - The package license expression is now `AGPL-3.0-or-later AND CC-BY-4.0`,
   because the wheel includes Tromp's CC BY 4.0 database; its notice is
   installed with the package's license files.

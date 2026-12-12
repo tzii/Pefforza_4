@@ -191,5 +191,7 @@ jobs:
           "$venv/python" -c "from pefforza.constants import DEFAULT_MODEL_PATH; assert DEFAULT_MODEL_PATH.is_file(), DEFAULT_MODEL_PATH"
           "$venv/python" -c "from pefforza.agent.search import default_book; book = default_book(); assert book is not None and len(book) > 100000"
           "$venv/python" -c "from pefforza.scorecard.tromp import load_tromp; assert len(load_tromp()) == 67557"
+          "$venv/python" -c "from pefforza.scorecard.heldout import leakage_metrics; m = leakage_metrics()['heldout.disjoint']; assert m['value'] and m['n'] == 3000, m"
+          "$venv/python" -m pefforza.agent.evaluate --oracle --oracle-set heldout --oracle-stride 30 --difficulty medium
           "$venv/python" -m pefforza.agent.evaluate --oracle --difficulty medium --oracle-source random
           "$venv/python" -m pefforza.scorecard --profile smoke --out smoke-scorecard.json

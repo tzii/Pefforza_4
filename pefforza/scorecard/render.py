@@ -1,8 +1,9 @@
 """Generate the README's measured tables from a scorecard - never typed by hand.
 
 The README holds generated blocks between ``<!-- scorecard:NAME:begin -->``
-and ``<!-- scorecard:NAME:end -->`` (``strength``: every tier on the oracle;
-``ground-truth``: checks against data from outside the project).
+and ``<!-- scorecard:NAME:end -->`` (``strength``: the tiers on the oracle;
+``heldout``: every tier on the held-out set; ``ground-truth``: checks
+against data from outside the project).
 :func:`render_file` rewrites every block it finds from ``scorecard.json``,
 and ``check`` mode fails when the committed text has drifted from the
 committed scorecard.
@@ -24,15 +25,10 @@ def markers(name: str) -> tuple[str, str]:
 BEGIN, END = markers("strength")
 SCORECARD_URL = "https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json"
 
-# Tier label as it appears in the table; ``neural`` carries the README's
-# hand-written footnote on training-set overlap.
-_ROWS = (
-    ("impossible", "`impossible`"),
-    ("neural", "`neural`[^leak]"),
-    ("hard", "`hard`"),
-    ("medium", "`medium`"),
-    ("easy", "`easy`"),
-)
+_TIERS = ("impossible", "neural", "hard", "medium", "easy")
+# The strength table never lists `neural`, even from an older scorecard that
+# graded it on the oracle: its network was trained on part of the oracle.
+_ORACLE_TIERS = tuple(t for t in _TIERS if t != "neural")
 
 
 class RenderError(RuntimeError):
@@ -53,11 +49,11 @@ def strength_block(card: dict[str, Any]) -> str:
         "Exactly optimal, game lines |",
         "|---|---:|---:|---:|",
     ]
-    for tier, label in _ROWS:
+    for tier in _ORACLE_TIERS:
         if not any(key.startswith(f"oracle.line.{tier}.") for key in metrics):
             continue
         lines.append(
-            f"| {label} | {cell(f'oracle.line.{tier}.value_preserving')} | "
+            f"| `{tier}` | {cell(f'oracle.line.{tier}.value_preserving')} | "
             f"{cell(f'oracle.random.{tier}.value_preserving')} | "
             f"{cell(f'oracle.line.{tier}.exactly_optimal')} |"
         )
@@ -93,7 +89,110 @@ def strength_block(card: dict[str, Any]) -> str:
             + (", ".join(f"`{m}`" for m in misses) if misses else "none")
             + ".",
         ]
+    overlap = metrics.get("oracle.neural_training_overlap", {}).get("value")
+    if overlap:
+        lines += [
+            "",
+            f"`neural` is not in this table: {overlap.get('line', 0) + overlap.get('random', 0)} "
+            f"of the {overlap.get('positions')} oracle positions ({overlap.get('line', 0)} "
+            f"game-line, {overlap.get('random', 0)} random) are, up to mirroring, in the set "
+            "its network was trained on. It is graded on the held-out positions below.",
+        ]
     return "\n".join(lines)
+
+
+def heldout_block(card: dict[str, Any]) -> str:
+    metrics: dict[str, Any] = card["metrics"]
+    meta: dict[str, Any] = card["meta"]
+    disjoint = metrics.get("heldout.disjoint")
+    if disjoint is None:
+        return "Not measured by this scorecard."
+
+    def cell(name: str) -> str:
+        return format_value(metrics.get(name)) if name in metrics else "not measured"
+
+    gen = disjoint.get("generator", {})
+    first, last = disjoint.get("plies", ["?", "?"])
+    commit = str(gen.get("native_solver_commit", ""))[:7]
+    lines = [
+        f"{disjoint.get('n', 0):,} positions between plies {first} and {last}, at most "
+        f"{gen.get('per_game')} per game from {gen.get('games', 0):,} seeded games in which "
+        f"each side plays the solver's best move with probability {gen.get('p_best')} and a "
+        f"random legal move otherwise; scored by Pons' solver (commit `{commit}`). Disjoint "
+        "from the opening book's lines, the network's training set and the oracle: "
+        f"{cell('heldout.disjoint')}.",
+        "",
+        "| Tier | Positions | Value-preserving | Value-preserving, critical | Exactly optimal |",
+        "|---|---|---:|---:|---:|",
+    ]
+    bounds = []
+    for tier in _TIERS:
+        sample = metrics.get(f"heldout.{tier}.sample", {}).get("value")
+        if sample is None:
+            continue
+        stride, total = sample.get("stride"), sample.get("of")
+        preserving = metrics.get(f"heldout.{tier}.value_preserving", {})
+        positions = (
+            f"all {total:,}"
+            if stride == 1
+            else f"every {_ordinal(stride)} (n = {preserving.get('n', 0):,})"
+        )
+        lines.append(
+            f"| `{tier}` | {positions} | {cell(f'heldout.{tier}.value_preserving')} | "
+            f"{cell(f'heldout.{tier}.value_preserving_critical')} | "
+            f"{cell(f'heldout.{tier}.exactly_optimal')} |"
+        )
+        bound = preserving.get("failure_upper95")
+        if bound is not None:
+            bounds.append(
+                f"`{tier}` kept the value in all {preserving.get('n'):,} positions, which "
+                f"bounds its error rate below {1000 * bound:.1f} in 1,000 (one-sided 95%)."
+            )
+    lines += [
+        "",
+        "*Critical* positions are those where at least one legal move loses the value.",
+    ]
+    unfinished = metrics.get("heldout.impossible.unfinished_proofs")
+    if unfinished is not None:
+        decisions = metrics.get("heldout.impossible.decisions", {}).get("value", {})
+        misses = metrics.get("heldout.impossible.misses", {}).get("value", [])
+        lines += [
+            "",
+            f"With a {meta.get('impossible_time_budget'):g} s budget per move, "
+            f"{unfinished['value']} of `impossible`'s {sum(decisions.values())} moves came from "
+            "the budget fallback; its slowest move took "
+            f"{cell('heldout.impossible.latency_max')} and its p99 was "
+            f"{cell('heldout.impossible.latency_p99')}. " + _misses_sentence(misses),
+        ]
+    if bounds:
+        lines += ["", *bounds]
+    strided = [
+        f"`{tier}`: add `--oracle-stride {stride}`"
+        for tier in _TIERS
+        for stride in [metrics.get(f"heldout.{tier}.sample", {}).get("value", {}).get("stride")]
+        if stride not in (None, 1)
+    ]
+    lines += [
+        "",
+        "One row alone: `python -m pefforza.agent.evaluate --oracle --oracle-set heldout "
+        "--difficulty <tier>`" + (f" ({'; '.join(strided)})" if strided else "") + ".",
+    ]
+    return "\n".join(lines)
+
+
+def _misses_sentence(misses: list[str]) -> str:
+    if not misses:
+        return "It lost the value in no position."
+    plies = sorted(len(m) for m in misses)
+    where = (
+        f"at ply {plies[0]}"
+        if plies[0] == plies[-1]
+        else f"between plies {plies[0]} and {plies[-1]}"
+    )
+    return (
+        f"It lost the value in {len(misses)} position{'s' if len(misses) > 1 else ''}, "
+        f"{'all ' if len(misses) > 1 else ''}{where} (listed in `heldout.impossible.misses`)."
+    )
 
 
 def ground_truth_block(card: dict[str, Any]) -> str:
@@ -184,6 +283,7 @@ def _ordinal(n: object) -> str:
 
 BLOCKS: dict[str, Callable[[dict[str, Any]], str]] = {
     "strength": strength_block,
+    "heldout": heldout_block,
     "ground-truth": ground_truth_block,
 }
 
@@ -228,6 +328,7 @@ __all__ = [
     "END",
     "RenderError",
     "ground_truth_block",
+    "heldout_block",
     "markers",
     "render_file",
     "render_text",

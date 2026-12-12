@@ -76,11 +76,11 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    l'assistente per ricalibrare.
 7. **Il livello neurale è un'imitazione**: la CNN è distillata dalle
    etichette esatte del solver ed è molto più forte della vecchia policy
-   PPO, ma non è perfetta (vedi il README per il suo punteggio sull'oracolo)
-   e di proposito non è avvolta dalla safety net, così mostra ciò che la
-   rete ha davvero imparato. Il suo punteggio sull'oracolo non è misurato su
-   dati esclusi dall'addestramento: 395 delle 729 posizioni dell'oracolo
-   sono nel suo insieme di addestramento.
+   PPO, ma non è perfetta (vedi il README per il suo punteggio sul set
+   held-out) e di proposito non è avvolta dalla safety net, così mostra ciò
+   che la rete ha davvero imparato. Non viene valutata sull'oracolo, su una
+   parte del quale è stata addestrata: il set held-out non ha posizioni in
+   comune con il suo insieme di addestramento.
 8. **Avvio del modello**: importare Stable-Baselines3/PyTorch per il livello
    `neural` aggiunge circa 1-2 s all'avvio.
 

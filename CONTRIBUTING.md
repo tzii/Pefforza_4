@@ -40,17 +40,27 @@ pip install -e ".[dev]"
 
 ## Regenerating bundled data
 
-The opening book, the oracle set and the neural-tier teacher data are built
-offline with Pascal Pons' native solver (AGPL-3.0, like this project); the
-build instructions are in `scripts/native_solver.py`. All three scripts are
-seeded and deterministic:
+The opening book, the oracle set, the neural-tier teacher data and the
+held-out set are built offline with Pascal Pons' native solver (AGPL-3.0,
+like this project); the build instructions are in
+`scripts/native_solver.py`. The scripts are seeded and deterministic:
 
 ```bash
 python scripts/build_opening_book.py --solver path/to/c4solver --max-ply 17
 python scripts/build_oracle_set.py   --solver path/to/c4solver
 python scripts/build_teacher_set.py  --solver path/to/c4solver --games 30000 --out teacher.npz
 python -m pefforza.agent.train --teacher teacher.npz --epochs 12     --out pefforza/agent/models/notebook_model.zip
+python scripts/build_training_keys.py --teacher teacher.npz
+python scripts/build_heldout_set.py  --solver path/to/c4solver
 ```
+
+`teacher.npz` is too large to commit; `build_training_keys.py` keeps the
+canonical keys of its positions, with the SHA-256 of the file and of the
+model, in `pefforza/agent/data/neural_training_keys.xz`. The held-out set
+records the SHA-256 of the book, the oracle, the teacher data and the model
+it is disjoint from, so after rebuilding any of them, rebuild the training
+keys (if the model changed) and the held-out set too: `tests/test_heldout.py`
+and the scorecard fail until you do.
 
 After regenerating, open a pull request: CI re-runs the scorecard and
 fails on any regression. If the numbers improve, commit the CI `scorecard`
