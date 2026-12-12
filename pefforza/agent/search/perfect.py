@@ -6,20 +6,31 @@ threat losses, and exclusion of moves that open an opponent win), the
 transposition table is symmetry-canonical and fixed-size, and move ordering
 prefers the transposition move and the moves creating the most winning
 spots. :meth:`PerfectSolver.solve_root` turns the solver into an anytime
-player - proven-optimal moves whenever a proof fits the time budget, with a
-deterministic tactically-safe fallback (never gifts an immediate win) when
-it does not. An exact opening book / native backend remains the known next
-step for proven play from move one; see docs/search_engine.md for the
-benchmark decision.
+player - proven-optimal moves whenever a proof fits the time budget (root
+moves are proven in interleaved rounds so a cheap winning proof is never
+starved by expensive refutations), with a deterministic tactically-safe
+fallback (never gifts an immediate win) when it does not. The opening is
+covered by the exact opening book in :mod:`pefforza.agent.search.book`; see
+docs/search_engine.md.
+
+The negamax search and its transposition table run in C when the optional
+extension ``pefforza._csolver`` is built (release wheels include it): the
+same algorithm, node for node, much faster (``scripts/check_csolver.py``
+prints both backends' times). The pure-Python search below is the reference
+and the fallback; set ``PEFFORZA_PURE_PYTHON=1`` to force it.
 """
 
 from __future__ import annotations
 
+import importlib
+import logging
+import os
 import time
 from array import array
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Literal
+from types import ModuleType
+from typing import Any, Literal
 
 from pefforza.constants import COLS
 
@@ -31,9 +42,63 @@ from .bitboard import (
     compute_winning_positions,
 )
 
+logger = logging.getLogger(__name__)
+
+
+def _load_csolver() -> ModuleType | None:
+    """The compiled search core, or None: then the pure-Python search is used."""
+    try:
+        return importlib.import_module("pefforza._csolver")
+    except ImportError as exc:
+        not_built = isinstance(exc, ModuleNotFoundError) and exc.name == "pefforza._csolver"
+        if not not_built:  # built but not loadable: wrong ABI, missing DLL, ...
+            logger.warning(
+                "pefforza._csolver cannot be loaded (%s); using the pure-Python search", exc
+            )
+        return None
+
+
+_csolver = _load_csolver()
+
+Backend = Literal["auto", "c", "python"]
+PURE_PYTHON_ENV = "PEFFORZA_PURE_PYTHON"
+# Search statuses returned by _csolver.Solver.negamax (pinned by the tests).
+_STATUS_NODE_LIMIT = 1
+_STATUS_TIMEOUT = 2
+
+
+def c_solver_available() -> bool:
+    """Whether the compiled search core ``pefforza._csolver`` is importable."""
+    return _csolver is not None
+
+
+def resolve_backend(backend: Backend = "auto") -> Literal["c", "python"]:
+    """The search core a solver uses: ``auto`` is C when available, unless
+    ``PEFFORZA_PURE_PYTHON`` is set to a non-empty value other than ``0``."""
+    if backend == "python":
+        return "python"
+    if backend == "c":
+        if _csolver is None:
+            raise RuntimeError("the C solver extension pefforza._csolver is not built")
+        return "c"
+    if backend != "auto":
+        raise ValueError(f"unknown solver backend {backend!r}")
+    forced = os.environ.get(PURE_PYTHON_ENV, "") not in ("", "0")
+    return "python" if forced or _csolver is None else "c"
+
 
 class PerfectSearchTimeoutError(RuntimeError):
     pass
+
+
+class _NodeLimitReachedError(Exception):
+    """Internal: a root move used up its allowance for this round."""
+
+
+# Initial per-move node allowance of the interleaved root search; it grows
+# 4x per round. Small enough that easy proofs surface first, large enough
+# that the bounded re-search overhead stays negligible.
+ROOT_NODE_ALLOWANCE = 2_000
 
 
 class ExactBound(Enum):
@@ -147,15 +212,68 @@ def opening_fallback_move(position: BitPosition) -> int:
 
 
 class PerfectSolver:
-    """Exact win/draw/loss solver for legal non-terminal positions."""
+    """Exact win/draw/loss solver for legal non-terminal positions.
 
-    def __init__(self, table_size_bits: int = 20) -> None:
-        self._table = _TranspositionTable(table_size_bits)
+    ``backend`` picks the search core: ``c`` (the compiled extension),
+    ``python`` (the reference implementation) or ``auto`` (see
+    :func:`resolve_backend`). Both visit the same nodes and return the same
+    values; only the speed differs.
+    """
+
+    def __init__(self, table_size_bits: int = 20, *, backend: Backend = "auto") -> None:
+        if not 4 <= table_size_bits <= 30:
+            raise ValueError("size_bits must be in [4, 30]")
+        self.backend = resolve_backend(backend)
+        self._core: Any = None  # _csolver.Solver when the backend is C
+        self._table: _TranspositionTable | None = None
+        if self.backend == "c":
+            assert _csolver is not None
+            self._core = _csolver.Solver(table_size_bits)
+        else:
+            self._table = _TranspositionTable(table_size_bits)
         self._nodes = 0
         self._deadline: float | None = None
+        self._node_limit: int | None = None
 
     def clear_cache(self) -> None:
-        self._table.clear()
+        if self._core is not None:
+            self._core.clear()
+        else:
+            assert self._table is not None
+            self._table.clear()
+
+    def _table_get(self, key: int) -> tuple[int, ExactBound, int | None] | None:
+        if self._core is None:
+            assert self._table is not None
+            return self._table.get(key)
+        entry = self._core.get(key)
+        if entry is None:
+            return None
+        value, bound, move = entry
+        return value, _BOUND_FROM_CODE[bound], None if move == _NO_MOVE_CODE else move
+
+    def _search(self, position: BitPosition, alpha: int, beta: int) -> int:
+        """One negamax search under the current node limit and deadline."""
+        if self._core is None:
+            return self._negamax(position, alpha, beta)
+        limit = 0
+        if self._node_limit is not None:
+            limit = self._node_limit - self._nodes
+            if limit <= 0:  # the Python search would stop at its first node
+                self._nodes += 1
+                raise _NodeLimitReachedError
+        time_limit = -1.0
+        if self._deadline is not None:
+            time_limit = max(0.0, self._deadline - time.perf_counter())
+        status, value, nodes = self._core.negamax(
+            position.current, position.mask, position.moves, alpha, beta, limit, time_limit
+        )
+        self._nodes += nodes
+        if status == _STATUS_NODE_LIMIT:
+            raise _NodeLimitReachedError
+        if status == _STATUS_TIMEOUT:
+            raise PerfectSearchTimeoutError("exact search deadline expired")
+        return int(value)
 
     def solve(
         self,
@@ -265,43 +383,58 @@ class PerfectSolver:
 
         ordered = self._ordered_columns(position, safe, self._root_hint(position))
         self._nodes = 0
-        proven_draw: int | None = None
+        proven_draws: set[int] = set()
         proven_losing: set[int] = set()
+        unresolved = list(ordered)
         timed_out = False
         self._deadline = start + time_budget
+        allowance = ROOT_NODE_ALLOWANCE
         try:
-            for col in ordered:
-                try:
-                    self._check_deadline()
-                    value = self._negamax(position.played(col), -1, 1)
-                except PerfectSearchTimeoutError:
-                    timed_out = True
-                    break
-                outcome = (value > 0) - (value < 0)
-                if outcome < 0:  # opponent, to move in the child, loses
-                    return RootResult(
-                        col, "proven_win", True, self._nodes, time.perf_counter() - start
-                    )
-                if outcome == 0:
-                    if proven_draw is None:
-                        proven_draw = col
-                else:
-                    # The opponent wins from the child: this root move is
-                    # refuted and must never be the timeout fallback.
-                    proven_losing.add(col)
+            # Interleaved proofs: each round gives every unresolved root move
+            # a node allowance that grows geometrically. A cheap proof of a
+            # win is then found before expensive proofs that the *other*
+            # moves lose - in sequential order a winning move placed last
+            # could starve behind them. Aborted searches store nothing in
+            # the table, and finished subtrees are reused from it, so the
+            # repeated work is bounded by the geometric growth.
+            while unresolved and not timed_out:
+                for col in list(unresolved):
+                    self._node_limit = self._nodes + allowance
+                    try:
+                        value = self._search(position.played(col), -1, 1)
+                    except _NodeLimitReachedError:
+                        continue
+                    except PerfectSearchTimeoutError:
+                        timed_out = True
+                        break
+                    finally:
+                        self._node_limit = None
+                    unresolved.remove(col)
+                    outcome = (value > 0) - (value < 0)
+                    if outcome < 0:  # opponent, to move in the child, loses
+                        return RootResult(
+                            col, "proven_win", True, self._nodes, time.perf_counter() - start
+                        )
+                    if outcome == 0:
+                        proven_draws.add(col)
+                    else:
+                        # The opponent wins from the child: this root move is
+                        # refuted and must never be the timeout fallback.
+                        proven_losing.add(col)
+                allowance *= 4
         finally:
             self._deadline = None
 
         elapsed = time.perf_counter() - start
+        if proven_draws:
+            # A proven draw beats any unproven move, even on timeout; among
+            # several, the deterministic root order decides.
+            draw = next(col for col in ordered if col in proven_draws)
+            return RootResult(draw, "proven_draw", True, self._nodes, elapsed)
         if not timed_out:
-            if proven_draw is not None:
-                return RootResult(proven_draw, "proven_draw", True, self._nodes, elapsed)
             return RootResult(ordered[0], "all_lost", True, self._nodes, elapsed)
-        if proven_draw is not None:
-            # A proven draw beats any unproven move, even on timeout.
-            return RootResult(proven_draw, "proven_draw", True, self._nodes, elapsed)
-        unresolved = [col for col in ordered if col not in proven_losing]
-        move = unresolved[0] if unresolved else ordered[0]
+        candidates = [col for col in ordered if col not in proven_losing]
+        move = candidates[0] if candidates else ordered[0]
         return RootResult(move, "fallback", False, self._nodes, elapsed)
 
     def _root_hint(self, position: BitPosition) -> int | None:
@@ -315,7 +448,7 @@ class PerfectSolver:
         itself the mirrored variant. Hint only - it can never change scores.
         """
         canonical = position.key == position.canonical_key
-        entry = self._table.get(position.canonical_key)
+        entry = self._table_get(position.canonical_key)
         if entry is None or entry[2] is None:
             return None
         move = entry[2]
@@ -331,7 +464,7 @@ class PerfectSolver:
             # A single narrow search is enough when only the sign matters.
             # Fail-soft may return a magnitude outside [-1, 1], so normalize it
             # explicitly instead of exposing a strong-solver distance score.
-            value = self._negamax(position, -1, 1)
+            value = self._search(position, -1, 1)
             return (value > 0) - (value < 0)
 
         low = -((TOTAL_CELLS - position.moves) // 2)
@@ -345,7 +478,7 @@ class PerfectSolver:
                 med = low // 2
             elif med >= 0 and high // 2 > med:
                 med = high // 2
-            value = self._negamax(position, med, med + 1)
+            value = self._search(position, med, med + 1)
             if value <= med:
                 high = value
             else:
@@ -384,6 +517,8 @@ class PerfectSolver:
         # A per-node check is acceptable in this pure-Python first version and
         # makes the public time budget a real deadline.
         self._check_deadline()
+        if self._node_limit is not None and self._nodes > self._node_limit:
+            raise _NodeLimitReachedError
 
         if position.winning_moves_mask():
             return (TOTAL_CELLS + 1 - position.moves) // 2
@@ -413,7 +548,9 @@ class PerfectSolver:
 
         key = position.canonical_key
         canonical = position.key == key
-        entry = self._table.get(key)
+        table = self._table
+        assert table is not None
+        entry = table.get(key)
         tt_move: int | None = None
         if entry is not None:
             value, bound, tt_move = entry
@@ -451,16 +588,20 @@ class PerfectSolver:
             bound = ExactBound.EXACT
         # Mirror the stored move into the canonical orientation (see _root_hint).
         store_move = best_col if best_col is None or canonical else COLS - 1 - best_col
-        self._table.put(key, best, bound, store_move)
+        table.put(key, best, bound, store_move)
         return best
 
 
 __all__ = [
+    "PURE_PYTHON_ENV",
+    "Backend",
     "ExactBound",
     "Outcome",
     "PerfectResult",
     "PerfectSearchTimeoutError",
     "PerfectSolver",
     "RootResult",
+    "c_solver_available",
     "opening_fallback_move",
+    "resolve_backend",
 ]

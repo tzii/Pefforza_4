@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="assets/pefforza4-banner.png" alt="Pefforza 4 - Connect 4, AI, vision, and voice" width="100%">
+  <img src="https://raw.githubusercontent.com/tzii/Pefforza_4/main/assets/pefforza4-banner.png" alt="Pefforza 4 - Connect 4, AI, vision, and voice" width="100%">
 </p>
 
 <h1 align="center">Pefforza 4</h1>
 
 <p align="center">
-  <strong>Connect Four powered by AI, computer vision, and voice interaction.</strong>
+  <strong>Connect Four with an exact opening book and solver, computer vision, and voice interaction.</strong>
 </p>
 
 <p align="center">
@@ -20,25 +20,36 @@
   <a href="https://tzii.github.io/Pefforza_4/">Project website &amp; demo</a> &bull;
   <a href="#quick-start">Quick start</a> &bull;
   <a href="#play">Play</a> &bull;
-  <a href="#architecture">Architecture</a> &bull;
-  <a href="docs/PROJECT_DEEP_DIVE.md">Technical docs</a>
+  <a href="#how-strong-is-each-tier">Strength</a> &bull;
+  <a href="https://github.com/tzii/Pefforza_4/blob/main/docs/PROJECT_DEEP_DIVE.md">Technical docs</a>
+  (<a href="https://github.com/tzii/Pefforza_4/blob/main/docs/it/PROJECT_DEEP_DIVE.md">italiano</a>)
 </p>
 
-Pefforza 4 turns Connect Four into a complete AI project. A webcam can
-reconstruct a real 6x7 board, the agent chooses a move, and an augmented-reality
-overlay shows the recommendation while optional text-to-speech comments on the
-game. The same engine also runs without hardware in a terminal or Pygame GUI.
+Pefforza 4 turns Connect Four into a complete AI project. A webcam finds a
+real 6x7 board on its own and reads it, the agent chooses a move, and an
+augmented-reality overlay shows the recommendation while optional
+text-to-speech comments on the game. The same engine also runs without
+hardware in a terminal or Pygame GUI.
 
 ## Features
 
-- **Computer vision** - webcam calibration and HSV classification detect red
-  and yellow tokens on a physical 6x7 board.
-- **Multiple AI levels** - random, heuristic, minimax, and a bundled PPO
-  checkpoint provide different ways to play and evaluate the agent.
+- **Near-perfect play** - the `impossible` tier combines an exact opening
+  book (every position it can reach up to ply 17, generated offline by a
+  native solver) with an exact solver, compiled to C, under a 3 s budget,
+  and is graded move by move against an exact oracle
+  ([measured results](#how-strong-is-each-tier)).
+- **Five AI levels** - random, a 1-ply heuristic, bitboard alpha-beta, the
+  book + solver tier, and a convolutional network distilled from exact
+  solver labels.
+- **Computer vision** - automatic board localization from the lattice of
+  holes, HSV classification that adapts to the room's lighting, and a
+  validator that rejects readings breaking gravity, turn order or the game
+  history (a hand, a falling token). So far vision is tested on rendered
+  scenes only: the repository holds no real camera footage yet.
 - **Voice interaction** - non-blocking, fail-soft commentary via `pyttsx3`
   automatically disables itself if audio is unavailable.
 - **Three play modes** - terminal CLI, Pygame GUI, or an AR assistant for a
-  real board.
+  real board (on demand or continuously watching).
 
 ## Quick start
 
@@ -51,7 +62,7 @@ python -m venv .venv
 # macOS / Linux
 source .venv/bin/activate
 pip install -e ".[dev]"
-python play_gui.py
+pefforza-gui --difficulty impossible
 ```
 
 Plain requirements files work too: `pip install -r requirements-dev.txt`
@@ -59,26 +70,36 @@ Plain requirements files work too: `pip install -r requirements-dev.txt`
 
 ## Architecture
 
-![Pefforza project structure](assets/structure.png)
+![Pefforza project structure](https://raw.githubusercontent.com/tzii/Pefforza_4/main/assets/structure.png)
 
 ### Project layout
 
 - `pefforza/` — installable package
   - `constants.py`, `rules.py` — board geometry and pure game logic (no heavy deps).
-  - `cli/` — entrypoint implementations (`play_cli`, `play_gui`, `play_physical`).
+  - `cli/` — entrypoints (`play_cli`, `play_gui`, `play_physical`).
+  - `agent/difficulty.py` — the difficulty tier registry.
+  - `agent/search/` — bitboards, the `hard` alpha-beta engine, the exact solver and the opening book; `_csolver.c` — the exact solver's search compiled to C (optional extension, same nodes and values as the Python search).
+  - `agent/oracle.py` — exact-oracle grading of any agent.
+  - `agent/data/` — the opening book, the oracle set, the held-out set and the neural training set's canonical keys; `agent/models/` — the neural checkpoint.
+  - `scorecard/` — `python -m pefforza.scorecard`: every measured claim, compared and rendered into this README; `scorecard/ground-truth/` — datasets from outside the project, each with its license and checksum.
+  - `agent/networks.py`, `agent/train.py` — CNN policy, solver distillation and PPO.
   - `envs/connect4_env.py` — Gymnasium environment.
-  - `agent/train.py` — PPO trainer with `SinglePlayerWrapper`.
-  - `vision/board_detector.py` — calibration + token classification.
+  - `vision/` — board localization, adaptive classification, reading validation, diagnostics.
   - `interaction/voice.py` — thread-safe TTS wrapper.
-- `play_cli.py`, `play_gui.py`, `play_physical.py` — thin shims over `pefforza.cli` so `python play_cli.py` keeps working; `main.py` is a continuously-watching AR variant.
+- `play_cli.py`, `play_gui.py`, `play_physical.py`, `main.py` — thin shims so `python play_cli.py` keeps working; `main.py` runs the physical assistant in watch mode with voice.
+- `scripts/` — offline tooling: native-solver wrapper, book / oracle / teacher-data builders, benchmarks.
 - `notebooks/` — exploratory work (training demo, vision debugging, etc.).
-- `tests/` — pytest suite: rules, environment, search, exact solver, board detector, CLI and voice.
+- `tests/` — headless pytest suite (no camera, audio, or trained model needed).
 
 ## Requirements
 
 - Python 3.10 – 3.13
-- No C/C++ toolchain needed. Stable-Baselines3 pulls in PyTorch; CPU is enough
-  for inference and small-scale training.
+- No C/C++ toolchain needed to install a release: its wheels include the
+  compiled solver. A source checkout builds it when a C compiler is present
+  and otherwise falls back to the slower pure-Python search
+  ([details](https://github.com/tzii/Pefforza_4/blob/main/docs/development_and_ops.md#prerequisites)).
+  Stable-Baselines3 pulls in PyTorch; CPU is enough for inference and
+  small-scale training.
 
 ## Play
 
@@ -89,8 +110,129 @@ The opponent is selectable via `--difficulty`:
 | `easy` | random | Picks any legal column |
 | `medium` | 1-ply heuristic | Win-if-you-can, block-if-you-must, prefer center |
 | `hard` (default) | bitboard alpha-beta depth 8 | Same heuristic as the matrix baseline, an order of magnitude faster |
-| `impossible` | exact bitboard solver (~3s budget) | Proven-optimal moves whenever the proof fits the budget; tactically-safe fallback (never gifts an immediate win) when it does not |
-| `neural` | bundled PPO checkpoint | Strength depends on training |
+| `impossible` | opening book + exact solver (~3s) | Exact book moves up to ply 17; past the book, a proven move when the proof fits the 3 s budget, otherwise a tactically-safe fallback (one-ply safety only) |
+| `neural` | CNN distilled from exact solver labels | The network's own judgment, no search |
+
+### How strong is each tier?
+
+Every tier is graded move by move against an exact oracle: 729 positions
+(`pefforza/agent/data/oracle_positions.json`) with the native solver's score
+for every column. A move is *value-preserving* if it keeps the
+game-theoretic outcome (won stays won, drawn stays drawn) and *exactly
+optimal* if it also wins fastest or loses slowest. *Game lines* (n = 546)
+come from games in which the graded side plays perfectly; *random*
+positions (n = 183) come from two noisy players and are mostly off-book.
+
+<!-- scorecard:strength:begin -->
+| Tier | Value-preserving, game lines | Value-preserving, random | Exactly optimal, game lines |
+|---|---:|---:|---:|
+| `impossible` | 546/546 = 100% (99.3-100%) | 175/183 = 95.6% (91.6-97.8%) | 510/546 = 93.4% (91.0-95.2%) |
+| `hard` | 496/546 = 90.8% (88.1-93.0%) | 164/183 = 89.6% (84.4-93.3%) | 431/546 = 78.9% (75.3-82.1%) |
+| `medium` | 423/546 = 77.5% (73.8-80.8%) | 153/183 = 83.6% (77.6-88.3%) | 296/546 = 54.2% (50.0-58.3%) |
+| `easy` | 358/546 = 65.6% (61.5-69.4%) | 116/183 = 63.4% (56.2-70.0%) | 181/546 = 33.2% (29.3-37.2%) |
+
+Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `7f9d0ccecf` on Intel(R) Xeon(R) 6975P-C (Linux, Python 3.12.16, GitHub Actions, compiled search core), 2026-12-12.
+
+On that machine, with a 3 s budget per move, 0 of its 546 game-line moves came from the budget fallback and 33 of its 183 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
+
+`neural` is not in this table: 395 of the 729 oracle positions (340 game-line, 55 random) are, up to mirroring, in the set its network was trained on. It is graded on the held-out positions below.
+<!-- scorecard:strength:end -->
+
+`python -m pefforza.scorecard` re-measures every number here (and more:
+decision sources, latency percentiles, positions where some move loses the
+value) and writes `scorecard.json`; one cell alone is reproduced by
+`python -m pefforza.agent.evaluate --oracle --difficulty <tier> --oracle-source line`
+(or `random`; `easy` and `medium` use seed 0). CI re-runs the scorecard on
+every pull request and fails on any regression
+([how it works](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/README.md)).
+
+`impossible` is not perfect yet. Past its book it proves a move only when
+the proof fits the 3 s budget, so how often it falls back to the
+tactically-safe move - and whether that loses a won game - depends on the
+CPU. Its random-position misses are off-book positions, the kind it meets
+when it joins a game in progress (for example on a physical board).
+
+`neural` plays from the network alone, without search. Head-to-head
+matches say little about it: every tier except `easy` and `medium` is
+deterministic and openings are not randomized, so a "100-game" match is two
+distinct games, one per color. It draws `hard` with both colors.
+
+#### Held-out positions
+
+The oracle's game lines run through the opening book, and the network was
+trained on part of the oracle, so neither measures play the engine has not
+seen before. The held-out set
+([`pefforza/agent/data/heldout_positions.json`](https://github.com/tzii/Pefforza_4/blob/main/pefforza/agent/data/heldout_positions.json),
+built by [`scripts/build_heldout_set.py`](https://github.com/tzii/Pefforza_4/blob/main/scripts/build_heldout_set.py))
+does: off-book mid-game positions scored by the same native solver, none of
+which - up to mirroring - is a book position, one book move after a book
+position, in the network's training set or in the oracle. The scorecard
+proves that again on every run, and fails if the book, the oracle, the
+network or its training set changes without the held-out set being rebuilt.
+
+<!-- scorecard:heldout:begin -->
+3,000 positions between plies 12 and 30, at most 2 per game from 2,200 seeded games in which each side plays the solver's best move with probability 0.6 and a random legal move otherwise; scored by Pons' solver (commit `d6ba50d`). Disjoint from the opening book's lines, the network's training set and the oracle: pass.
+
+| Tier | Positions | Value-preserving | Value-preserving, critical | Exactly optimal |
+|---|---|---:|---:|---:|
+| `impossible` | every 3rd (n = 1,000) | 1000/1000 = 100% (99.6-100%) | 497/497 = 100% (99.2-100%) | 885/1000 = 88.5% (86.4-90.3%) |
+| `neural` | all 3,000 | 2899/3000 = 96.6% (95.9-97.2%) | 1366/1467 = 93.1% (91.7-94.3%) | 2672/3000 = 89.1% (87.9-90.1%) |
+| `hard` | all 3,000 | 2873/3000 = 95.8% (95.0-96.4%) | 1340/1467 = 91.3% (89.8-92.7%) | 2666/3000 = 88.9% (87.7-89.9%) |
+| `medium` | all 3,000 | 2596/3000 = 86.5% (85.3-87.7%) | 1063/1467 = 72.5% (70.1-74.7%) | 2007/3000 = 66.9% (65.2-68.6%) |
+| `easy` | all 3,000 | 2120/3000 = 70.7% (69.0-72.3%) | 587/1467 = 40.0% (37.5-42.5%) | 1047/3000 = 34.9% (33.2-36.6%) |
+
+*Critical* positions are those where at least one legal move loses the value.
+
+With a 3 s budget per move, 0 of `impossible`'s 1000 moves came from the budget fallback; its slowest move took 1.694 s and its p99 was 0.402 s (0.220-0.937). It lost the value in no position.
+
+`impossible` kept the value in all 1,000 positions, which bounds its error rate below 3.0 in 1,000 (one-sided 95%).
+
+One row alone: `python -m pefforza.agent.evaluate --oracle --oracle-set heldout --difficulty <tier>` (`impossible`: add `--oracle-stride 3`).
+<!-- scorecard:heldout:end -->
+
+#### Checked against data from outside the project
+
+The oracle is labelled by the same native solver that built the opening
+book, so a mistake they share would go unnoticed. These checks compare
+Pefforza with counts and labels computed by other people:
+
+<!-- scorecard:ground-truth:begin -->
+| Check | Against | Result |
+|---|---|---:|
+| Legal positions after each ply, 0 to 10 | [OEIS A212693](https://oeis.org/A212693) | pass |
+| Every 8-ply position with no win and no forced move, up to mirroring | Tromp's database[^tromp], 67,557 positions | pass |
+| Opening book: win/draw/loss of the database positions it holds | Tromp's database | 461/461 = 100% (99.2-100%) |
+| Exact solver: win/draw/loss proven within 3 s | every 675th database position (n = 101) | 73/101 = 72.3% (62.9-80.1%) |
+| Opening book: exact score of the benchmark positions it holds | Pons' benchmark[^pons] | 43/43 = 100% (91.8-100%) |
+
+Of the 101 database positions given to the solver, 28 did not finish within the budget and 0 were proven wrong.
+
+The exact solver on Pons' benchmark sets[^pons], exact score proven within 3 s:
+
+| Set | Positions | Exact score | Unfinished | Wrong | Mean time |
+|---|---|---:|---:|---:|---:|
+| End-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
+| Middle-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
+| Middle-Medium | every 10th | 100/100 = 100% (96.3-100%) | 0 | 0 | 0.008 s |
+| Begin-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
+| Begin-Medium | every 20th | 48/50 = 96.0% (86.5-98.9%) | 2 | 0 | 0.465 s |
+| Begin-Hard | every 20th | 10/50 = 20.0% (11.2-33.0%) | 40 | 0 | 2.590 s |
+<!-- scorecard:ground-truth:end -->
+
+[^tromp]: John Tromp's Connect-4 database (1995), UCI Machine Learning
+    Repository dataset 26, [doi:10.24432/C59P43](https://doi.org/10.24432/C59P43),
+    licensed CC BY 4.0. It ships unmodified, with its checksum and license
+    notice, in [`pefforza/scorecard/ground-truth/uci-connect-4/`](https://github.com/tzii/Pefforza_4/tree/main/pefforza/scorecard/ground-truth/uci-connect-4).
+
+[^pons]: The six 1,000-position test sets of Pascal Pons'
+    [solver tutorial](http://blog.gamesolver.org/solving-connect-four/02-test-protocol/),
+    with exact scores. They carry no license, so they are not shipped: the
+    scorecard downloads them and checks pinned SHA-256s
+    ([details](https://github.com/tzii/Pefforza_4/tree/main/pefforza/scorecard/ground-truth/pons-benchmark)).
+    Pefforza's book was generated with Pons' solver, so the book row checks
+    against an independently published reference, not an independent author.
+
+Details: [search engine notes](https://github.com/tzii/Pefforza_4/blob/main/docs/search_engine.md).
 
 ### Terminal
 
@@ -99,7 +241,7 @@ After any `pip install` (editable or from a wheel), the console command is
 
 ```bash
 pefforza-cli                                        # default: hard
-python play_cli.py --difficulty impossible          # exact solver, ~3 s per move
+python play_cli.py --difficulty impossible          # opening book + exact solver, up to ~3 s per move
 python play_cli.py --difficulty medium --voice      # easier opponent + TTS
 python play_cli.py --difficulty neural --model my.zip
 ```
@@ -115,23 +257,27 @@ python play_gui.py --difficulty impossible
 ### Physical board (AR assistant)
 
 ```bash
-python play_physical.py                              # default: hard
-python play_physical.py --difficulty impossible
-python play_physical.py --difficulty medium --ai-color yellow --camera 0
+pefforza-physical                                    # default: hard, on demand
+pefforza-physical --difficulty impossible --watch --voice
+pefforza-physical --difficulty medium --ai-color yellow --camera 0
 ```
 
-After the camera window opens, click the four corners of the board (any
-order — the detector auto-sorts TL/TR/BR/BL). Press `SPACE` to analyse the
-current board, `q` to quit. The recommended column is drawn as an AR arrow
-on top of the live feed.
+When the camera window opens, the board is located automatically and
+outlined - press `ENTER` to accept it, or click its four corners (any order)
+to set them by hand. Then press `SPACE` to analyse the current board (or use
+`--watch` to analyse continuously: a reading is used once it has been
+stable for a few frames, and each new recommendation is announced once).
+`r` resets board tracking, `q` quits. Every reading is validated (gravity,
+turn order, game history) before the AI sees it, and validated readings
+re-fit the color thresholds to the current lighting.
 
-The camera feed is mirrored for a natural calibration experience, so the
-arrow is drawn in display space while the printed/HUD recommendation is
-translated to the physical board's column numbering (what you count on the
-real board, left to right).
+The camera feed is mirrored for a natural experience, so the arrow is drawn
+in display space while the printed/spoken recommendation is translated to
+the physical board's column numbering (what you count on the real board,
+left to right).
 
-`main.py` is a continuously-watching variant of the AR assistant — it reads
-the board every frame and announces the AI's move whenever it's the AI's turn.
+`python main.py` is a shortcut for `pefforza-physical --watch --voice
+--ai-color yellow` (extra arguments are forwarded, e.g. `--no-voice`).
 
 ### Verify the vision pipeline
 
@@ -149,45 +295,47 @@ dim or your color thresholds need adjusting; if tokens show low confidence,
 the camera is glaring or the ROI margin is wrong. Press `s` to save a
 `vision_debug.png` snapshot for sharing or further analysis.
 
-Headless unit tests (no camera needed) live in
-`tests/test_board_detector.py` and run as part of the standard test suite.
+Headless vision tests (no camera needed) render boards into cluttered scenes
+under perspective and dim light. To regression-test your own setup, drop a
+frame and its labels into `tests/fixtures/vision/` (see
+`tests/test_vision_auto.py`).
 
 ## Train
 
+The bundled `neural` checkpoint is distilled from exact solver labels:
+
 ```bash
-python -m pefforza.agent.train --timesteps 50000 --iterations 5
+# Supervised distillation from solver-labelled positions
+python -m pefforza.agent.train --teacher teacher.npz --epochs 12 --out model.zip
+
+# Optional PPO fine-tuning (plays both colors) against a chosen opponent
+python -m pefforza.agent.train --init model.zip --opponent heuristic --timesteps 200000
 ```
 
+`teacher.npz` comes from `scripts/build_teacher_set.py`, which needs Pascal
+Pons' native solver - see [CONTRIBUTING.md](https://github.com/tzii/Pefforza_4/blob/main/CONTRIBUTING.md#regenerating-bundled-data).
 Or open `notebooks/04_improve_model.ipynb` for an interactive training loop.
 
-## Test the model (without vision)
-
-The headless evaluator runs your checkpoint against canned opponents and
-reports win / loss / draw rates. Sides alternate so first-mover bias doesn't
-mislead you.
+## Evaluate
 
 ```bash
-# 100 games vs a 1-ply heuristic (win-if-you-can, block-if-you-must, else center)
-python -m pefforza.agent.evaluate --opponent heuristic --games 100
+# Grade any tier or checkpoint move by move against the exact oracle
+python -m pefforza.agent.evaluate --oracle --difficulty impossible
+python -m pefforza.agent.evaluate --oracle --model my.zip
 
-# Sanity check vs a uniform-random opponent
-python -m pefforza.agent.evaluate --opponent random --games 200
-
-# Compare two checkpoints head-to-head
-python -m pefforza.agent.evaluate \
-    --model new.zip --opponent model --opponent-model old.zip --games 200
+# Matches (sides alternate so first-mover bias doesn't mislead you)
+python -m pefforza.agent.evaluate --difficulty neural --opponent heuristic --games 100
+python -m pefforza.agent.evaluate --model new.zip --opponent model --opponent-model old.zip --games 200
 ```
-
-For a quick subjective challenge, just run `play_cli.py` or `play_gui.py`.
 
 ## Develop
 
 ### Project website
 
 The [GitHub Pages showcase](https://tzii.github.io/Pefforza_4/) lives in
-[`website/`](website/README.md). It includes
-a scroll-driven project tour and a standalone browser Connect Four demo. Requires
-Node.js 22.13 or later:
+[`website/`](https://github.com/tzii/Pefforza_4/blob/main/website/README.md).
+It includes a scroll-driven project tour and a standalone browser Connect
+Four demo. Requires Node.js 22.13 or later:
 
 ```bash
 cd website
@@ -207,10 +355,15 @@ Run the quality gates before pushing:
 ```bash
 python -m ruff check .
 python -m ruff format --check .
+python -m mypy
 python -m pytest --cov=pefforza
 ```
 
-CI runs the same checks on Python 3.10–3.13 (`.github/workflows/ci.yml`).
+CI runs the same checks on Python 3.10–3.13 (Ubuntu) plus Windows and macOS,
+enforces a coverage floor, and smoke-tests the built wheel. Changes are
+tracked in [CHANGELOG.md](https://github.com/tzii/Pefforza_4/blob/main/CHANGELOG.md);
+pushing a `vX.Y.Z` tag publishes a release (see
+[CONTRIBUTING.md](https://github.com/tzii/Pefforza_4/blob/main/CONTRIBUTING.md#releasing)).
 
 ## Conventions
 
@@ -221,6 +374,14 @@ the AI plays Yellow, translate between the two views with
 
 ## License
 
-Released under the [GNU Affero General Public License v3.0 or later](LICENSE).
-See `LICENSE` for the full text. Contributor guidance lives in
-[AGENTS.md](AGENTS.md).
+Released under the [GNU Affero General Public License v3.0 or later](https://github.com/tzii/Pefforza_4/blob/main/LICENSE).
+See `LICENSE` for the full text. The bundled opening book and oracle set were
+generated with [Pascal Pons' Connect Four solver](https://github.com/PascalPons/connect4)
+(AGPL-3.0). John Tromp's Connect-4 database
+([UCI #26](https://archive.ics.uci.edu/dataset/26/connect+4),
+[doi:10.24432/C59P43](https://doi.org/10.24432/C59P43)), used by the
+scorecard and shipped unmodified in `pefforza/scorecard/ground-truth/uci-connect-4/`,
+is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Contributor guidance lives in
+[CONTRIBUTING.md](https://github.com/tzii/Pefforza_4/blob/main/CONTRIBUTING.md) and
+[AGENTS.md](https://github.com/tzii/Pefforza_4/blob/main/AGENTS.md).

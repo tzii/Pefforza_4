@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from pefforza.agent.evaluate import (
     Agent,
@@ -17,7 +19,9 @@ from pefforza.agent.minimax import tactical_safety_net
 from pefforza.agent.search import (
     BitboardSearchAgent,
     BitPosition,
+    OpeningBook,
     PerfectSolver,
+    default_book,
 )
 from pefforza.constants import DEFAULT_MODEL_PATH
 from pefforza.rules import Board
@@ -33,13 +37,14 @@ HARD_BITBOARD_DEPTH = 8
 # Time budget of the exact-solver `impossible` backend.
 IMPOSSIBLE_TIME_BUDGET = 3.0
 
-# Below this many played tokens a *full* budget is never spent: shallow
-# positions almost never fit an interactive weak solve in pure Python, so the
-# tier only probes cheaply and falls back fast. The probe is deliberately not
-# a bypass: rare shallow positions *are* provable in milliseconds (the PR5
-# benchmark documents a 13-ply weak solve at 0.03s), and "proven-optimal
-# whenever the proof fits" must stay true for them too. Above the threshold
-# the budget itself bounds the response time.
+# With the pure-Python search, a *full* budget is never spent below this many
+# played tokens: shallow positions almost never fit an interactive weak solve
+# in pure Python, so the tier only probes cheaply and falls back fast. The
+# probe is deliberately not a bypass: rare shallow positions *are* provable in
+# milliseconds (the PR5 benchmark documents a 13-ply weak solve at 0.03s),
+# and "proven-optimal whenever the proof fits" must stay true for them too.
+# The compiled search (pefforza._csolver) proves most of them within the
+# budget, so with it the full budget applies at every ply.
 EXACT_SOLVE_MIN_PLIES = 14
 OPENING_PROBE_BUDGET = 0.05
 
@@ -63,31 +68,102 @@ def bitboard_agent(depth: int = HARD_BITBOARD_DEPTH, seed: int | None = None) ->
     return tactical_safety_net(engine.select)
 
 
+DecisionSource = Literal["book", "proven", "fallback"]
+
+
+@dataclass(frozen=True)
+class ExactDecision:
+    """How :class:`ExactAgent` chose its last move.
+
+    ``source`` is ``book`` (opening-book lookup), ``proven`` (the solver
+    finished a proof: ``outcome`` says which) or ``fallback`` (the budget
+    expired before any proof; the move only avoids an immediate loss).
+    """
+
+    move: int
+    source: DecisionSource
+    outcome: str | None
+    elapsed: float
+
+
+class ExactAgent:
+    """The ``impossible`` backend before the tactical safety net.
+
+    Callable as an :data:`Agent`. ``last_decision`` records the provenance
+    of the most recent move, so evaluation can count proofs that did not
+    fit the budget instead of guessing.
+    """
+
+    def __init__(
+        self,
+        time_budget: float = IMPOSSIBLE_TIME_BUDGET,
+        book: OpeningBook | None | Literal["default"] = "default",
+    ) -> None:
+        self.time_budget = time_budget
+        self.solver = PerfectSolver(table_size_bits=21)
+        self.book = default_book() if book == "default" else book
+        self.last_decision: ExactDecision | None = None
+
+    def __call__(self, board: Board, my_id: int, valid: list[int]) -> int:
+        start = time.perf_counter()
+        position = BitPosition.from_board(board, to_move=my_id)
+        if self.book is not None:
+            entry = self.book.lookup(position)
+            if entry is not None and entry.move in valid:
+                return self._decide(entry.move, "book", None, start)
+        budget = (
+            self.time_budget
+            if self.solver.backend == "c" or position.moves >= EXACT_SOLVE_MIN_PLIES
+            else OPENING_PROBE_BUDGET
+        )
+        result = self.solver.solve_root(position, time_budget=budget)
+        move = result.move if result.move in valid else valid[0]
+        source: DecisionSource = "proven" if result.proven and move == result.move else "fallback"
+        decided = self._decide(move, source, result.outcome, start)
+        if source == "fallback":
+            # Every unfinished proof is visible in the log, not only in the scorecard.
+            logger.info(
+                "impossible: no proof within %.2f s at ply %d; playing the tactically-safe "
+                "fallback, column %d",
+                budget,
+                position.moves,
+                move + 1,
+            )
+        return decided
+
+    def _decide(self, move: int, source: DecisionSource, outcome: str | None, start: float) -> int:
+        self.last_decision = ExactDecision(move, source, outcome, time.perf_counter() - start)
+        return move
+
+
 def exact_agent(
     time_budget: float = IMPOSSIBLE_TIME_BUDGET,
     seed: int | None = None,
+    book: OpeningBook | None | Literal["default"] = "default",
 ) -> Agent:
-    """Exact-solver agent - the ``impossible`` backend.
+    """Exact agent - the ``impossible`` backend.
 
-    Weak-solves the position under a real time budget: the move is proven
-    optimal whenever the solver completes (typical from the midgame on).
-    When the proof does not fit, the move is a deterministic tactically-safe
-    fallback - it avoids an immediate loss whenever an avoiding move exists,
-    which is a one-ply guarantee, not a game-theoretic one. Shallow positions
-    (below ``EXACT_SOLVE_MIN_PLIES``) are only probed with a small budget
-    instead of spending the full one. The solver and its transposition table
+    Opening: the bundled exact opening book (``scripts/build_opening_book.py``)
+    answers every position the AI can reach up to its ``max_ply`` with a
+    strongly optimal move - fastest win, slowest loss, else a draw.
+
+    Beyond the book the exact solver weak-solves the position under a real
+    time budget: the move is proven value-preserving (a won game stays won,
+    a drawn one drawn) whenever the solver completes; how many proofs fit
+    depends on the CPU and on whether the compiled search core is built
+    (``python -m pefforza.agent.evaluate --oracle --difficulty impossible``;
+    the README tables give the CI runner's figures).
+    When a proof does not fit - e.g. an off-book shallow position set up on
+    a physical board - the move is a deterministic tactically-safe fallback
+    that avoids an immediate loss whenever possible, a one-ply guarantee
+    rather than a game-theoretic one.
+    On the pure-Python search, shallow off-book positions (below
+    ``EXACT_SOLVE_MIN_PLIES``) are only probed with a small budget; the
+    compiled core gives them the full budget. The solver and its transposition table
     persist across the whole game, so later moves reuse earlier proofs.
     Deterministic; ``seed`` is accepted for registry uniformity and ignored.
     """
-    solver = PerfectSolver(table_size_bits=21)
-
-    def select(board: Board, my_id: int, valid: list[int]) -> int:
-        position = BitPosition.from_board(board, to_move=my_id)
-        budget = time_budget if position.moves >= EXACT_SOLVE_MIN_PLIES else OPENING_PROBE_BUDGET
-        move = solver.solve_root(position, time_budget=budget).move
-        return move if move in valid else valid[0]
-
-    return tactical_safety_net(select)
+    return tactical_safety_net(ExactAgent(time_budget=time_budget, book=book))
 
 
 # The neural tier needs the model path at build time, so it's handled
@@ -114,9 +190,9 @@ DIFFICULTIES: dict[str, Difficulty] = {
     "impossible": Difficulty(
         "impossible",
         (
-            f"Exact bitboard solver, ~{IMPOSSIBLE_TIME_BUDGET:.0f}s budget: proven-optimal "
-            "moves whenever the proof fits; tactically-safe fallback (never gifts "
-            "an immediate win) when it does not."
+            "Exact opening book, then the exact solver: a proven move when the "
+            f"proof fits the ~{IMPOSSIBLE_TIME_BUDGET:.0f}s budget, otherwise a "
+            "tactically-safe fallback."
         ),
         exact_agent,
     ),
@@ -162,7 +238,10 @@ def build_opponent(
 
 def describe_difficulties() -> str:
     rows = [f"  {d.name:<11} {d.description}" for d in DIFFICULTIES.values()]
-    rows.append("  neural      Wraps the bundled PPO checkpoint. Strength depends on training.")
+    rows.append(
+        "  neural      CNN distilled from exact solver labels (bundled checkpoint); "
+        "plays from the network alone, no search."
+    )
     return "\n".join(rows)
 
 
@@ -172,6 +251,8 @@ __all__ = [
     "DIFFICULTY_NAMES",
     "Difficulty",
     "EXACT_SOLVE_MIN_PLIES",
+    "ExactAgent",
+    "ExactDecision",
     "HARD_BITBOARD_DEPTH",
     "IMPOSSIBLE_TIME_BUDGET",
     "OPENING_PROBE_BUDGET",

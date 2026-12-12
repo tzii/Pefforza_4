@@ -5,8 +5,8 @@ hide a token, a token photographed mid-drop floats above an empty cell, and
 glare can flip a cell's color. Feeding any of those straight into the AI
 produces confident nonsense.
 
-:class:`BoardStateValidator` is the minimal gate from the technical plan
-(8.2): before a detected grid can drive an AI recommendation it must be
+:class:`BoardStateValidator` is the minimal gate between vision and the AI:
+before a detected grid can drive an AI recommendation it must be
 
 * structurally plausible - gravity holds, no token floats over an empty cell;
 * turn-compatible - token counts match the red-first move order;
