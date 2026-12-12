@@ -7,16 +7,18 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
 
 ## [Unreleased]
 
-### Fixed
+## [0.6.0] - 2026-12-11
 
-- README, docs and these release notes now state measured oracle results
-  with sample sizes, 95% intervals and the command that reproduces them.
-  `impossible` keeps the game-theoretic value on 545 of 546 game-line
-  positions (99.8%), not 100%, and on 170 of 183 random positions (92.9%);
-  past its book the result depends on CPU speed. The `neural` figures are not
-  held out: 395 of the 729 oracle positions are in its training set.
+First published release (PyPI and GitHub). Versions 0.2.0-0.5.0 below were
+development milestones on `main`: they were never tagged or published.
 
-## [0.6.0] - Unreleased
+Measured strength of this release, value-preserving moves against the exact
+oracle (`python -m pefforza.agent.evaluate --oracle --difficulty <tier>
+--oracle-source line|random`, Ryzen 5 5600X, 95% Wilson intervals):
+`impossible` 545/546 game-line positions (99.0-100%) and 170/183 random
+positions (88.2-95.8%); `neural` 526/546 and 170/183, not held out (395 of
+the 729 oracle positions are in its training set). Vision is tested on
+rendered scenes only.
 
 ### Added
 
@@ -47,7 +49,10 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
   `build_oracle_set.py`, `build_teacher_set.py` (Pascal Pons' solver).
 - Windows and macOS CI legs, a coverage ratchet (`fail_under`), headless
   end-to-end tests of the CLI, GUI and physical game loops, and a PyPI
-  release workflow.
+  release workflow; every pull request runs the release's metadata checks.
+- Package metadata: SPDX license expression (`AGPL-3.0-or-later`), the
+  license file in the wheel, and project URLs (website, source, changelog,
+  issues).
 
 ### Changed
 
@@ -66,21 +71,21 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
 - `SinglePlayerWrapper` observations are always from the agent's perspective
   and the agent plays second half of the time (was: always first).
 
-## [0.5.0] - 2026-09-02
+## 0.5.0 - 2026-09-02 (untagged)
 
 ### Added
 
 - Exact bitboard `impossible` tier with the anytime `solve_root` strategy;
   hardened to never return a refuted root move.
 
-## [0.4.0] - 2026-09-02
+## 0.4.0 - 2026-09-02 (untagged)
 
 ### Added
 
 - `PerfectSolver` phase 2: threat pruning, symmetry-canonical fixed-size
   transposition table, winning-spot move ordering.
 
-## [0.3.0] - 2026-09-01
+## 0.3.0 - 2026-09-01 (untagged)
 
 ### Added
 
@@ -88,7 +93,7 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
   physical turn detection.
 - Bitboard alpha-beta backend for the `hard` tier.
 
-## [0.2.0] - 2026-09-01
+## 0.2.0 - 2026-09-01 (untagged)
 
 ### Added
 
@@ -96,8 +101,4 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
   checkpoint.
 
 [Unreleased]: https://github.com/tzii/Pefforza_4/compare/v0.6.0...HEAD
-[0.6.0]: https://github.com/tzii/Pefforza_4/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/tzii/Pefforza_4/releases/tag/v0.5.0
-[0.4.0]: https://github.com/tzii/Pefforza_4/releases/tag/v0.4.0
-[0.3.0]: https://github.com/tzii/Pefforza_4/releases/tag/v0.3.0
-[0.2.0]: https://github.com/tzii/Pefforza_4/releases/tag/v0.2.0
+[0.6.0]: https://github.com/tzii/Pefforza_4/releases/tag/v0.6.0
