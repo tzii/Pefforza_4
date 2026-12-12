@@ -75,8 +75,8 @@ labels into an interactive, challenging opponent.
   the test suite yet.
 * **Five difficulty levels**: random, a 1-ply heuristic, a bitboard
   alpha-beta search, the `impossible` tier (exact opening book + exact
-  solver; 545 or 546 of 546 game-line moves value-preserving against an
-  exact oracle, depending on the CPU), and a
+  solver, compiled to C; graded move by move against an exact oracle, with
+  the CI runner's figures in the README), and a
   neural network distilled from exact solver labels.
 * **Voice interaction**: an asynchronous, fail-soft text-to-speech engine
   (`pyttsx3`) comments on the AI's moves in real time.

@@ -416,7 +416,8 @@ PyDoc_STRVAR(Solver_negamax_doc,
 "PerfectSolver._negamax. node_limit > 0 stops the search after that many\n"
 "nodes; time_limit >= 0 stops it after that many seconds. Returns\n"
 "(status, value, nodes): status 0 = finished, 1 = node limit, 2 = time\n"
-"limit (value is then meaningless and nothing was stored).");
+"limit (value is then meaningless; as in the Python search, subtrees that\n"
+"finished before the abort stay in the table, the aborted ones do not).");
 
 static PyObject *
 Solver_negamax(SolverObject *self, PyObject *args, PyObject *kwds)
@@ -494,8 +495,8 @@ PyDoc_STRVAR(Solver_get_doc,
 static PyObject *
 Solver_get(SolverObject *self, PyObject *arg)
 {
-    if (self->keys == NULL) {
-        PyErr_SetString(PyExc_RuntimeError, "Solver is not initialized");
+    /* Refused mid-search: an entry being written could be read half-old. */
+    if (!check_ready(self)) {
         return NULL;
     }
     unsigned long long key = PyLong_AsUnsignedLongLong(arg);

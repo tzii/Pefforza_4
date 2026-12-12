@@ -76,8 +76,8 @@ solver per creare un avversario interattivo e stimolante.
   non ci sono ancora riprese di una camera reale.
 * **Cinque livelli di difficoltà**: casuale, euristica a 1 ply, ricerca
   alpha-beta su bitboard, il livello `impossible` (opening book esatto +
-  solver esatto; 545 o 546 mosse su 546 delle linee di gioco conservano il
-  valore secondo un oracolo esatto, a seconda della CPU) e una rete neurale
+  solver esatto, compilato in C; valutato mossa per mossa contro un oracolo
+  esatto, con i dati del runner di CI nel README) e una rete neurale
   distillata dalle etichette
   esatte del solver.
 * **Interazione vocale**: un motore text-to-speech asincrono e "fail-soft"

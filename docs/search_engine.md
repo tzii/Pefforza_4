@@ -44,7 +44,8 @@ solver prototype.
   table is symmetry-canonical and fixed-size (packed parallel int arrays,
   replace-always), and move ordering prefers TT hints and moves that create
   the most winning spots. A 12-ply strong solve runs in well under a second
-  (`python scripts/benchmark_search.py`).
+  in pure Python (`PEFFORZA_PURE_PYTHON=1 python scripts/benchmark_search.py`;
+  without the variable the script measures the compiled core).
 
 ## Exact `impossible` tier and the opening decision (PR5, historical)
 
@@ -70,10 +71,11 @@ deliberately not a bypass, because rare shallow positions are provable in
 milliseconds and "proven-optimal whenever the proof fits" must hold for
 them too. With the compiled core every position gets the full budget.
 
-The benchmark data behind this design
-(`python scripts/benchmark_search.py --skip-solver` off, agent-like config
-- 3s budget, TT 2^21, sampled ply depths including 13, move sequences
-printed per row):
+The benchmark data behind this design, measured on the pure-Python
+search before the compiled core existed
+(`PEFFORZA_PURE_PYTHON=1 python scripts/benchmark_search.py`, agent-like
+config - 3s budget, TT 2^21, sampled ply depths including 13, move
+sequences printed per row):
 
 - weak-solve cost is *position-dependent, not monotonic in ply*: one
   13-ply position solved in 0.03s, a 14-ply one needed 9.5s, a 16-ply one
@@ -157,10 +159,17 @@ checkout without a C compiler, `pip install` still succeeds and the engine
 uses the Python search (slower; `impossible` then falls back to the 50 ms
 opening probe above). `PEFFORZA_PURE_PYTHON=1` forces the Python search -
 one CI leg runs the whole test suite that way - and `backend="c"` raises
-instead of falling back. The search releases the GIL, so the GUI and the
-physical assistant's `--watch` loop keep running while it thinks; the
-deadline is checked every 1,024 nodes, and a finished proof is kept even if
-it lands just after the deadline.
+instead of falling back. The search releases the GIL, so other Python
+threads (the voice worker) keep running while it thinks; the GUI and the
+physical assistant call the engine on their main loop and wait for its
+move, as before. The deadline is checked every 1,024 nodes, and a finished
+proof is kept even if it lands just after the deadline.
+
+Because the compiled core gives every off-book position the full budget,
+a shallow off-book position (a game joined in progress on a physical
+board) can now take up to the full 3 s instead of the 50 ms probe; in a
+game the AI plays from the first move such positions do not occur, since
+the book covers them.
 
 The scorecard records the backend it ran on (`meta.solver_backend`) and
 does not compare timings across backends, as it does not across machines.

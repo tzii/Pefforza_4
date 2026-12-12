@@ -209,18 +209,39 @@ jobs:
           "$venv/python" -m pefforza.agent.evaluate --oracle --difficulty medium --oracle-source random
           "$venv/python" -m pefforza.scorecard --profile smoke --out smoke-scorecard.json
 
+      # The compiled search core is optional: without a working C compiler
+      # the sdist must still install, and play on the pure-Python search.
+      - name: The sdist installs and plays without a C compiler
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m venv nocc
+          nocc/bin/python -m pip install --upgrade pip
+          CC=false CXX=false nocc/bin/python -m pip install --no-deps "$GITHUB_WORKSPACE"/dist/pefforza-*.tar.gz
+          nocc/bin/python -m pip install "numpy>=1.26,<3"
+          nocc/bin/python -c "
+          from pefforza.agent.search import BitPosition
+          from pefforza.agent.search.perfect import PerfectSolver, c_solver_available
+          assert not c_solver_available(), 'the extension was built with CC=false'
+          solver = PerfectSolver(16)
+          assert solver.backend == 'python', solver.backend
+          pos = BitPosition.from_moves([3, 1, 1, 3, 3, 4, 3, 4, 3, 3, 4, 4, 6, 1, 4, 2, 4, 6, 2, 2])
+          print('pure-Python search:', solver.solve(pos, weak=True))
+          "
+
   # Prebuilt wheels with the compiled solver, built exactly as the Release
-  # workflow builds them (cibuildwheel, configured in pyproject.toml), here
-  # for one Python version per OS. Each wheel is installed without its heavy
-  # dependencies (the search needs only NumPy) and checked against the
-  # pure-Python search: same scores, same node counts.
+  # workflow builds them (cibuildwheel, configured in pyproject.toml): every
+  # supported Python version on every release runner, so a release never
+  # meets a build failure first. The Python 3.12 wheel is installed without
+  # its heavy dependencies (the search needs only NumPy) and checked against
+  # the pure-Python search: same scores, same node counts. (The Release
+  # workflow checks every version.)
   wheels:
-    name: Wheel with compiled solver (${{ matrix.os }})
+    name: Wheels with compiled solver (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest, macos-15-intel]
 
     steps:
       - name: Checkout
@@ -231,10 +252,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build the wheel
+      - name: Build the wheels
         uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
         env:
-          CIBW_BUILD: cp312-*
           CIBW_ARCHS: native
         with:
           output-dir: wheelhouse

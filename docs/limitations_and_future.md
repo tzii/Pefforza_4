@@ -51,7 +51,7 @@ limits, the improvement roadmap, and a glossary of project terms.
    compiled search the slowest game-line move of the oracle set takes
    0.008 s on the CI runner and the slowest held-out move 1.7 s (README
    tables). The pure-Python search, used when the extension was not built
-   or with `PEFFORZA_PURE_PYTHON=1`, is several hundred times slower:
+   or with `PEFFORZA_PURE_PYTHON=1`, is much slower:
    there one game-line position (`444443333147667773`, about 7 ms in C)
    needs 4.3 s on a Ryzen 5 5600X and is lost to the fallback, and 27 of
    the 1,000 held-out positions were lost on the CI runner.

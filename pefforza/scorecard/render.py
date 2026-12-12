@@ -17,6 +17,9 @@ from typing import Any
 
 from pefforza.scorecard.compare import format_value
 
+# The search backend the scorecard ran on, named in the provenance line.
+_BACKEND_LABEL = {"c": ", compiled search core", "python": ", pure-Python search"}
+
 
 def markers(name: str) -> tuple[str, str]:
     return f"<!-- scorecard:{name}:begin -->", f"<!-- scorecard:{name}:end -->"
@@ -65,6 +68,7 @@ def strength_block(card: dict[str, Any]) -> str:
         f"at commit `{sha}` on {machine.get('cpu')} ({machine.get('os')}, "
         f"Python {machine.get('python')}"
         + (", GitHub Actions" if machine.get("ci") else "")
+        + _BACKEND_LABEL.get(str(meta.get("solver_backend")), "")
         + f"), {str(meta.get('started_utc', ''))[:10]}.",
     ]
     impossible = []

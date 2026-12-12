@@ -59,7 +59,7 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    gioco dell'oracolo richiede 0,008 s sul runner di CI e la più lenta del
    set held-out 1,7 s (tabelle del README). La ricerca in Python puro, usata
    quando l'estensione non è stata compilata o con `PEFFORZA_PURE_PYTHON=1`,
-   è centinaia di volte più lenta: lì una posizione delle linee di gioco
+   è molto più lenta: lì una posizione delle linee di gioco
    (`444443333147667773`, circa 7 ms in C) richiede 4,3 s su un Ryzen 5
    5600X e finisce al ripiego, e sul runner di CI 27 delle 1.000 posizioni
    held-out hanno perso il valore.

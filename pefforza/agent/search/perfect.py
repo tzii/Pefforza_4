@@ -15,14 +15,15 @@ docs/search_engine.md.
 
 The negamax search and its transposition table run in C when the optional
 extension ``pefforza._csolver`` is built (release wheels include it): the
-same algorithm, node for node, one to two orders of magnitude faster. The
-pure-Python search below is the reference and the fallback; set
-``PEFFORZA_PURE_PYTHON=1`` to force it.
+same algorithm, node for node, much faster (``scripts/check_csolver.py``
+prints both backends' times). The pure-Python search below is the reference
+and the fallback; set ``PEFFORZA_PURE_PYTHON=1`` to force it.
 """
 
 from __future__ import annotations
 
 import importlib
+import logging
 import os
 import time
 from array import array
@@ -41,11 +42,19 @@ from .bitboard import (
     compute_winning_positions,
 )
 
+logger = logging.getLogger(__name__)
+
 
 def _load_csolver() -> ModuleType | None:
+    """The compiled search core, or None: then the pure-Python search is used."""
     try:
         return importlib.import_module("pefforza._csolver")
-    except ImportError:  # not compiled: the pure-Python search is used
+    except ImportError as exc:
+        not_built = isinstance(exc, ModuleNotFoundError) and exc.name == "pefforza._csolver"
+        if not not_built:  # built but not loadable: wrong ABI, missing DLL, ...
+            logger.warning(
+                "pefforza._csolver cannot be loaded (%s); using the pure-Python search", exc
+            )
         return None
 
 

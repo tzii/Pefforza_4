@@ -237,11 +237,10 @@ def test_impossible_tier_takes_an_immediate_win():
     assert agent(board, 2, valid) == 0
 
 
-def test_impossible_opening_probe_returns_center_quickly():
-    """Shallow positions are probed cheaply (never the full budget): on an
-    empty board the probe cannot prove anything, so the deterministic
-    fallback answers with the center column."""
-    agent = exact_agent(time_budget=30.0)  # full budget would be huge - probe wins
+def test_impossible_opening_returns_center_quickly():
+    """The empty board is a book position: answered at once with the center
+    column, whatever the budget and the search backend."""
+    agent = exact_agent(time_budget=30.0)  # never spent: the book answers
     board = empty_board()
     valid = list(range(COLS))
     assert agent(board, 1, valid) == COLS // 2

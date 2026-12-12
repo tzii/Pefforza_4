@@ -70,8 +70,9 @@ def test_same_analysis_and_root_decisions():
         python, c = _pair(14)
         assert c.analyze(pos) == python.analyze(pos)
         python, c = _pair(14)
-        expected = python.solve_root(pos, time_budget=60)
-        got = c.solve_root(pos, time_budget=60)
+        # Budgets far above any proof here: the outcome depends on nodes only.
+        expected = python.solve_root(pos, time_budget=3600)
+        got = c.solve_root(pos, time_budget=3600)
         assert (got.move, got.outcome, got.proven, got.nodes) == (
             expected.move,
             expected.outcome,
@@ -121,50 +122,33 @@ def test_the_deadline_bounds_a_hard_search():
     assert (result.outcome, result.proven, result.move) == ("fallback", False, 3)
 
 
-def test_the_search_releases_the_gil_and_refuses_reentry():
+@pytest.mark.parametrize("call", ["get", "clear", "init", "negamax"])
+def test_the_search_releases_the_gil_and_refuses_other_calls(call):
+    # While one thread searches (without the GIL), any other call on the same
+    # solver is refused: get could read a half-written entry, clear and
+    # __init__ would wipe or free the table under the search. A call that
+    # lands before the search starts succeeds harmlessly; the loop retries.
     solver = _csolver.Solver(16)
     pos = BitPosition.empty()
-    done = threading.Event()
     result: list[tuple[int, int, int]] = []
+    attempt = {
+        "get": lambda: solver.get(pos.canonical_key),
+        "clear": solver.clear,
+        "init": lambda: solver.__init__(16),
+        "negamax": lambda: solver.negamax(pos.current, pos.mask, 0, -1, 1, 1),
+    }[call]
 
     def search() -> None:
         result.append(solver.negamax(pos.current, pos.mask, 0, -1, 1, 0, 1.0))
-        done.set()
 
     thread = threading.Thread(target=search)
     thread.start()
     refused = False
-    while not done.is_set():  # this loop only runs because the GIL is free
+    while thread.is_alive():  # this loop only runs because the GIL is free
         try:
-            solver.clear()
-        except RuntimeError:
-            refused = True
-            break
-        time.sleep(0.001)
-    thread.join()
-    assert refused
-    assert result[0][0] == _csolver.STATUS_TIMEOUT
-
-
-def test_reinitializing_during_a_search_is_refused():
-    # __init__ would otherwise free the table under the running search.
-    solver = _csolver.Solver(16)
-    pos = BitPosition.empty()
-    started = threading.Event()
-    result: list[tuple[int, int, int]] = []
-
-    def search() -> None:
-        started.set()
-        result.append(solver.negamax(pos.current, pos.mask, 0, -1, 1, 0, 0.5))
-
-    thread = threading.Thread(target=search)
-    thread.start()
-    started.wait()
-    refused = False
-    while thread.is_alive():
-        try:
-            solver.__init__(10)
-        except RuntimeError:
+            attempt()
+        except RuntimeError as exc:
+            assert "another thread" in str(exc)
             refused = True
             break
         time.sleep(0.001)
@@ -227,6 +211,34 @@ def test_backend_selection(monkeypatch):
     assert resolve_backend("auto") == "python"
     with pytest.raises(RuntimeError, match="not built"):
         resolve_backend("c")
+
+
+def test_a_missing_extension_is_silent_and_a_broken_one_is_logged(monkeypatch, caplog):
+    def missing(name):
+        raise ModuleNotFoundError(f"No module named {name!r}", name=name)
+
+    def broken(name):
+        raise ImportError("DLL load failed while importing _csolver")
+
+    monkeypatch.setattr(perfect_module.importlib, "import_module", missing)
+    with caplog.at_level("WARNING", logger=perfect_module.__name__):
+        assert perfect_module._load_csolver() is None
+    assert not caplog.records
+    monkeypatch.setattr(perfect_module.importlib, "import_module", broken)
+    with caplog.at_level("WARNING", logger=perfect_module.__name__):
+        assert perfect_module._load_csolver() is None
+    assert "DLL load failed" in caplog.text
+
+
+def test_an_exhausted_node_limit_stops_at_the_first_node_on_both_backends():
+    # The Python search counts one node and stops when the limit is already
+    # used up; the C dispatch must not start a search at all.
+    for solver in _pair(12):
+        solver._nodes = 10
+        solver._node_limit = 10
+        with pytest.raises(perfect_module._NodeLimitReachedError):
+            solver._search(MIDGAME, -1, 1)
+        assert solver._nodes == 11
 
 
 def test_clear_cache_on_both_backends():

@@ -14,8 +14,9 @@ the acceptance gates must pass there), and never edited by hand.
 
 Each metric carries its sample size `n`, the count `k`, the rate and a 95%
 Wilson interval; `meta` records the command, profile, git commit, machine
-(OS, CPU, cores, Python), the SHA-256 of the bundled data and the commit of
-the native solver that generated that data.
+(OS, CPU, cores, Python), the search backend (`solver_backend`: `c` for the
+compiled core, `python` for the pure-Python search), the SHA-256 of the
+bundled data and the commit of the native solver that generated that data.
 
 | Metric | What | Ground truth |
 |---|---|---|
@@ -101,7 +102,8 @@ scorecard.json`, shown in the job summary). Any regression fails the job:
 - a clock-dependent rate below the baseline's 95% interval, a clock-dependent
   count beyond run-to-run noise, or a latency percentile above the
   baseline's 95% interval - judged only when both runs come from the same
-  machine (OS, CPU model, core count, Python version);
+  machine (OS, CPU model, core count, Python version) and the same search
+  backend;
 - a maximum move time above 110% of the move budget, on any machine;
 - a metric that disappears, unless the new scorecard declares it retired.
 

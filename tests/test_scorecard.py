@@ -401,6 +401,15 @@ def test_render_replaces_only_the_marked_block(smoke_card):
         render_text(f"{END}\n{BEGIN}\n", smoke_card)
 
 
+def test_render_names_the_search_backend(smoke_card):
+    card = copy.deepcopy(smoke_card)
+    for backend, label in (("c", "compiled search core"), ("python", "pure-Python search")):
+        card["meta"]["solver_backend"] = backend
+        assert f", {label})" in render_text(f"{BEGIN}\n{END}\n", card)
+    del card["meta"]["solver_backend"]  # scorecards from before the field
+    assert "search core" not in render_text(f"{BEGIN}\n{END}\n", card)
+
+
 def test_render_fills_every_block_present(smoke_card):
     begin, end = markers("ground-truth")
     text = f"{BEGIN}\n{END}\nmiddle\r\n{begin}\nold\n{end}\n"
