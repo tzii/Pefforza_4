@@ -12,9 +12,18 @@ dall'inizio alla fine ed estendere il sistema.
 ### Prerequisiti
 
 * Python 3.10, 3.11, 3.12 o 3.13.
-* Non serve un compilatore C/C++: PyTorch e OpenCV sono distribuiti come
-  wheel precompilate. (Per rigenerare i dati inclusi serve una build del
-  solver nativo - vedi
+* Un compilatore C è facoltativo. Per installare una versione rilasciata
+  non serve: il rilascio pubblica wheel precompilate con il solver
+  compilato per CPython 3.10-3.13 su Linux (x86_64, aarch64), Windows (x64)
+  e macOS (arm64, x86_64), e anche PyTorch e OpenCV sono distribuiti come
+  wheel. Un'installazione editable o da sorgente compila l'estensione C del
+  solver (`pefforza/_csolver.c`) se trova un compilatore (Visual Studio
+  Build Tools su Windows, gli strumenti a riga di comando di Xcode su
+  macOS, gcc o clang su Linux); senza, l'installazione riesce comunque e il
+  motore usa la ricerca in Python puro, più lenta. Per verificare:
+  `python -c "from pefforza.agent.search.perfect import c_solver_available; print(c_solver_available())"`;
+  dopo aver modificato il file C si ricompila con `pip install -e .`.
+  (Per rigenerare i dati inclusi serve una build del solver nativo - vedi
   [CONTRIBUTING.md](../../CONTRIBUTING.md#regenerating-bundled-data).)
 
 ### Configurazione dell'ambiente
@@ -145,13 +154,22 @@ giallo, l'umano il rosso):
 2. Distillare: `python -m pefforza.agent.train --teacher teacher.npz
    --epochs 12 --out candidato.zip`; opzionalmente fare fine-tuning con PPO
    tramite `--init`.
-3. Confrontarlo con l'oracolo e in partite dirette prima di sostituire
-   `pefforza/agent/models/notebook_model.zip`:
+3. Confrontarlo sul set held-out e in partite dirette prima di sostituire
+   `pefforza/agent/models/notebook_model.zip` (non sull'oracolo: la rete
+   inclusa è stata addestrata su una sua parte):
    ```bash
-   python -m pefforza.agent.evaluate --oracle --model candidato.zip
+   python -m pefforza.agent.evaluate --oracle --oracle-set heldout --model candidato.zip
    python -m pefforza.agent.evaluate --model candidato.zip --opponent model \
        --opponent-model pefforza/agent/models/notebook_model.zip --games 200
    ```
+   Il set held-out è disgiunto solo dall'insieme di addestramento della rete
+   inclusa. Se il candidato ha imparato da altri dati teacher, alcune
+   posizioni held-out potrebbero esserci dentro: rigenerare le chiavi di
+   addestramento
+   (`python scripts/build_training_keys.py --teacher teacher.npz --model candidato.zip`)
+   e il set held-out (`scripts/build_heldout_set.py`) prima di fidarsi del
+   punteggio. Dopo la sostituzione, `tests/test_heldout.py` fallisce finché
+   entrambi non sono rigenerati per il nuovo modello.
 
 ### Foto reali della webcam per i test di regressione
 

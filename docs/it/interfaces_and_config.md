@@ -19,7 +19,8 @@ sono nel `PATH`; gli script nella root funzionano da un checkout dei sorgenti.
 | `pefforza-physical` / `python play_physical.py` | Assistente AR per scacchiera fisica | `--difficulty`, `--ai-color` (red, yellow), `--camera`, `--watch`, `--stable-frames`, `--voice`/`--no-voice`, `--model`, `--seed` | [play_physical.py](../../pefforza/cli/play_physical.py) |
 | `python main.py` | Assistente AR continuo (= `pefforza-physical --watch --voice --ai-color yellow`) | qualsiasi argomento di `pefforza-physical`, es. `--no-voice` | [main.py](../../main.py) |
 | `python -m pefforza.vision.diagnose` | Diagnostica visiva live | `--camera`, `--flip` | [diagnose.py](../../pefforza/vision/diagnose.py) |
-| `python -m pefforza.agent.evaluate` | Partite, confronto tra livelli, oracolo | `--difficulty`, `--model`, `--opponent` (random, heuristic, minimax, self, model), `--games`, `--oracle`, `--oracle-source` (all, line, random) | [evaluate.py](../../pefforza/agent/evaluate.py) |
+| `python -m pefforza.scorecard` | Tutte le affermazioni misurate in un unico `scorecard.json`; `compare PRIMA DOPO` fallisce sulle regressioni; `render README.md` rigenera la tabella di forza | `--profile` (full, smoke), `--out`; `compare`, `render --scorecard --check` | [scorecard/](../../pefforza/scorecard/) |
+| `python -m pefforza.agent.evaluate` | Partite, confronto tra livelli, oracolo | `--difficulty`, `--model`, `--opponent` (random, heuristic, minimax, self, model), `--games`, `--oracle`, `--oracle-set` (oracle, heldout), `--oracle-source` (all, line, random), `--oracle-stride` | [evaluate.py](../../pefforza/agent/evaluate.py) |
 | `python -m pefforza.agent.train` | Distillazione dal solver o training PPO | `--teacher`, `--epochs`, `--out`; PPO: `--timesteps`, `--iterations`, `--opponent` (random, heuristic, hard), `--init` | [train.py](../../pefforza/agent/train.py) |
 | `python scripts/build_opening_book.py` | Rigenera l'opening book (solver nativo) | `--solver`, `--max-ply` | [script](../../scripts/build_opening_book.py) |
 | `python scripts/build_oracle_set.py` | Rigenera l'insieme dell'oracolo | `--solver`, `--seed` | [script](../../scripts/build_oracle_set.py) |
@@ -43,6 +44,7 @@ sono nel `PATH`; gli script nella root funzionano da un checkout dei sorgenti.
 | Impostazione | Dove | Default | Descrizione |
 |:---|:---|:---|:---|
 | `PEFFORZA_TTS_BACKEND` | Variabile d'ambiente | vuota (usa `pyttsx3`) | `null` forza il `NullBackend` silenzioso. |
+| `PEFFORZA_PURE_PYTHON` | Variabile d'ambiente | vuota (ricerca compilata se presente) | `1` forza la ricerca in Python puro, il riferimento del nucleo compilato (più lenta; `impossible` sonda allora i ply sotto il 14 per soli 50 ms). |
 | `SDL_VIDEODRIVER` | Variabile d'ambiente | default di piattaforma | `dummy` esegue Pygame senza finestra (usato dai test). |
 | `ROWS`, `COLS`, `WIN_LENGTH` | [constants.py](../../pefforza/constants.py) | `6`, `7`, `4` | Geometria del tabellone; solo da codice. |
 | `DEFAULT_MODEL_PATH` | [constants.py](../../pefforza/constants.py) | `pefforza/agent/models/notebook_model.zip` | Checkpoint neurale incluso. |

@@ -36,13 +36,25 @@ limits, the improvement roadmap, and a glossary of project terms.
    AI can reach *when it plays from the first move*. If it joins a game in
    progress (e.g. a physical board where someone else played the opening),
    shallow positions may be unprovable within the budget and the move is
-   the tactically-safe fallback: 170 of the oracle's 183 random positions
-   (92.9%, 95% CI 88.2-95.8%) keep their value.
-2. **CPU-dependent proofs on game lines too**: past the book a move is
-   proven only when the proof fits the 3 s budget. One of the oracle's 546
-   game-line positions (`444443333147667773`) needs 4.3 s on a Ryzen 5
-   5600X, so the tier plays the fallback there and loses a won game; slower
-   machines can miss more.
+   the tactically-safe fallback. With the compiled search, 175 of the
+   oracle's 183 random positions kept their value, on the CI runner and on
+   a Ryzen 5 5600X alike; the 8 misses are positions at plies 3 to 9 whose
+   proof does not fit the budget. The count depends on how many proofs
+   finish in time, so on the CPU and the run.
+   The README tables, generated from `benchmarks/scorecard.json`, give the
+   CI runner's figures, including the held-out set's 3,000 off-book
+   positions. Every fallback move is logged at INFO level
+   (`impossible: no proof within ... s at ply ...`), so a game shows when
+   the tier was not playing a proven move.
+2. **Without the compiled search, proofs depend on the CPU**: past the
+   book a move is proven only when the proof fits the 3 s budget. With the
+   compiled search the slowest game-line move of the oracle set takes
+   0.008 s on the CI runner and the slowest held-out move 1.7 s (README
+   tables). The pure-Python search, used when the extension was not built
+   or with `PEFFORZA_PURE_PYTHON=1`, is much slower:
+   there one game-line position (`444443333147667773`, about 7 ms in C)
+   needs 4.3 s on a Ryzen 5 5600X and is lost to the fallback, and 27 of
+   the 1,000 held-out positions were lost on the CI runner.
 3. **Fastest win past the book**: the solver past ply 17 is weak (win /
    draw / loss), so it always keeps a won game won but does not always pick
    the quickest win (about 73% exactly optimal there).
@@ -59,10 +71,10 @@ limits, the improvement roadmap, and a glossary of project terms.
    recalibrate.
 7. **Neural tier is an imitation**: the CNN is distilled from exact solver
    labels and is far stronger than the old PPO policy, but it is not perfect
-   (see the README for its oracle score) and is deliberately not wrapped by
-   the tactical safety net, so it shows what the network itself learned.
-   Its oracle score is not held out: 395 of the 729 oracle positions are in
-   its training set.
+   (see the README for its score on the held-out set) and is deliberately
+   not wrapped by the tactical safety net, so it shows what the network
+   itself learned. It is not graded on the oracle, part of which it was
+   trained on: the held-out set shares no position with its training set.
 8. **Model start-up**: importing Stable-Baselines3/PyTorch for the `neural`
    tier adds about 1-2 s at start.
 

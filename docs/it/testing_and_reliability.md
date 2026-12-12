@@ -21,9 +21,17 @@ python -m pytest --cov=pefforza
 
 La CI esegue la suite insieme a ruff e mypy su Python 3.10-3.13 (Ubuntu) e
 su Windows e macOS, e impone una soglia minima di copertura (`fail_under` in
-`pyproject.toml`, un "cricchetto" che può solo salire). Un job separato
-costruisce la wheel, la installa in un venv pulito e verifica i console
-script, il checkpoint incluso e l'opening book.
+`pyproject.toml`, un "cricchetto" che può solo salire). Ogni job deve
+compilare il nucleo di ricerca in C; uno (Ubuntu, Python 3.10) esegue
+invece l'intera suite sulla ricerca in Python puro
+(`PEFFORZA_PURE_PYTHON=1`). Un job separato costruisce la wheel, la
+installa in un venv pulito e verifica i console script, il checkpoint
+incluso, l'opening book e il nucleo compilato contro la ricerca Python
+(`scripts/check_csolver.py`), e installa anche la sdist senza un
+compilatore C funzionante per verificare che il ripiego in Python puro si
+installi e giochi. Il job `wheels` costruisce le wheel di rilascio con
+cibuildwheel su Linux (x86_64, aarch64), Windows e macOS (arm64, x86_64)
+ed esegue lo stesso controllo su ciascuna.
 
 ### File di test
 
@@ -34,8 +42,13 @@ script, il checkpoint incluso e l'opening book.
 | [test_minimax.py](../../tests/test_minimax.py) | Baseline a matrice | Ricerca a profondità fissa, budget di tempo, iterative deepening. |
 | [test_bitboard_search.py](../../tests/test_bitboard_search.py) | Motore `hard` | Test differenziali contro la baseline (stesso punteggio e mossa), con/senza TT, con specchiatura. |
 | [test_perfect_solver.py](../../tests/test_perfect_solver.py), [test_exact_agent.py](../../tests/test_exact_agent.py) | Solver esatto | Punteggi esatti, potatura delle minacce, simmetria, garanzie di `solve_root`. |
+| [test_csolver.py](../../tests/test_csolver.py) | Nucleo di ricerca compilato | Stessi punteggi **e stesso numero di nodi** della ricerca Python su posizioni dell'oracolo e held-out (con una tabella da 2^10 con collisioni e una da 2^16), stesse decisioni di `analyze` e `solve_root`, limiti di nodi, scadenze, rilascio del GIL e rifiuto delle chiamate concorrenti, validazione degli argomenti, scelta del backend, un'estensione non caricabile segnalata nel log. Viene saltato senza l'estensione, salvo con `PEFFORZA_REQUIRE_CSOLVER=1` (impostato in CI). |
 | [test_opening_book.py](../../tests/test_opening_book.py) | Opening book | Formato, lookup specchiati, file corrotti, **chiusura** (seguendo il proprio book l'IA non ne esce mai prima del ply 17, qualunque cosa giochi l'avversario), integrazione nel livello. |
 | [test_oracle.py](../../tests/test_oracle.py) | Oracolo esatto | Insieme ben formato, **ogni mossa del book esattamente ottimale** contro punteggi indipendenti, `impossible` perfetto sul finale, CLI. |
+| [test_tromp.py](../../tests/test_tromp.py) | Verità esterna | I checksum dei dataset sono imposti (un file modificato viene rifiutato), il decoder `.Z` fa il giro completo e rifiuta flussi corrotti, il parsing delle righe rifiuta pedine sospese e posizioni già vinte, le 67.557 posizioni di Tromp sono esattamente l'insieme generato dalle regole di Pefforza, il book concorda con ogni etichetta che copre, e un valore sbagliato del book o una dimostrazione sbagliata vengono contati. |
+| [test_pons.py](../../tests/test_pons.py) | Verità esterna | I set di Pons sono fissati tramite checksum e non inclusi; il parsing delle sequenze di mosse rifiuta partite illegali o già finite; il download viene verificato, messo in cache, riscaricato se la cache è corrotta e rifiutato se i byte differiscono (contro un server HTTP locale, senza internet); le metriche per set contano le dimostrazioni esatte, sbagliate e non completate (su set sintetici, perché i file reali non possono essere ridistribuiti). |
+| [test_scorecard.py](../../tests/test_scorecard.py) | Scorecard | Intervalli di Wilson, perft contro OEIS A212693, provenienza delle mosse di `impossible`, ogni regola di confronto (deterministica, dipendente dal clock, metriche rimosse e ritirate), generazione del README e `--check`, la CLI da capo a fondo. |
+| [test_heldout.py](../../tests/test_heldout.py) | Controllo di leakage | Nessuna posizione held-out, a meno di simmetria speculare, sta sulle linee del book, nel training set della rete o nell'oracolo, e il set registra book, oracolo, training set e modello inclusi; ogni tipo di sovrapposizione, un riferimento non aggiornato e una rete riaddestrata vengono tutti rilevati; il formato del file delle chiavi di training; `evaluate --oracle-set heldout`. |
 | [test_blocks_threats.py](../../tests/test_blocks_threats.py) | Sicurezza tattica | `medium`, `hard` e `impossible` bloccano sempre un tris o prendono una vittoria immediata. |
 | [test_difficulty.py](../../tests/test_difficulty.py), [test_evaluate.py](../../tests/test_evaluate.py), [test_full_game_sim.py](../../tests/test_full_game_sim.py) | Livelli e harness | Registro, ripieghi, partite simulate complete. |
 | [test_train.py](../../tests/test_train.py) | Pipeline neurale | Forme della CNN, target del teacher, la distillazione impara, salvataggio/caricamento, wrapper a due colori, PPO di prova. |
@@ -60,7 +73,34 @@ rapida / sconfitta più lenta):
 python -m pefforza.agent.evaluate --oracle --difficulty impossible
 ```
 
-Il README riporta i numeri aggiornati per ogni livello.
+### La scorecard
+
+`python -m pefforza.scorecard` misura tutte le affermazioni in una volta e
+scrive `scorecard.json`: il perft confrontato con
+[OEIS A212693](https://oeis.org/A212693), regole, opening book e solver
+esatto confrontati con il database a 8 ply di John Tromp (UCI #26, incluso
+senza modifiche in `pefforza/scorecard/ground-truth/uci-connect-4/` con la
+nota di licenza CC BY 4.0 e il checksum), solver esatto e book confrontati
+con i sei set di benchmark di Pascal Pons (scaricati al primo utilizzo e
+verificati con checksum fissati, perché non possono essere ridistribuiti),
+ogni livello tranne `neural` sull'oracolo e ogni livello sul set held-out
+(con dimensione del campione, intervalli di Wilson al 95%, le posizioni che
+ogni livello sbaglia e, per `impossible`, quante mosse vengono dal book, da
+una dimostrazione completata, dal ripiego a budget scaduto o dalla safety
+net, più i percentili di latenza), insieme a comando, commit git, macchina
+e checksum dei dati. Il set held-out
+(`pefforza/agent/data/heldout_positions.json`, 3.000 posizioni di
+mediogioco fuori dal book) viene verificato a ogni esecuzione: nessuna sua
+posizione, a meno di simmetria speculare, sta sulle linee del book, nel
+training set della rete o nell'oracolo. `neural` viene valutato solo lì,
+perché la sua rete è stata addestrata su parte dell'oracolo. La CI esegue
+la scorecard su ogni pull request, la mostra accanto alla baseline
+versionata `benchmarks/scorecard.json` e fallisce a ogni regressione; le
+tabelle di forza, held-out e di verità esterna del README sono generate da
+quel file
+(`python -m pefforza.scorecard render README.md`). Regole e procedura di
+aggiornamento: [benchmarks/README.md](../../benchmarks/README.md) (in
+inglese).
 
 ---
 

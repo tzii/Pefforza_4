@@ -7,6 +7,87 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
 
 ## [Unreleased]
 
+### Added
+
+- **Scorecard** (`python -m pefforza.scorecard`): writes `scorecard.json`
+  with every measured claim - perft against OEIS A212693, every tier on the
+  oracle with sample sizes and 95% Wilson intervals, the positions each tier
+  gets wrong, and for `impossible` the source of every move (book, proof,
+  budget fallback, safety net) and latency percentiles - plus the command,
+  git commit, machine and data checksums. `compare` fails on any
+  regression, `render` generates the README strength table. CI runs it on
+  every pull request against the committed `benchmarks/scorecard.json`.
+- `ExactAgent` (behind the `impossible` tier) records how it chose its last
+  move (`last_decision`).
+- **Ground truth from outside the project.** John Tromp's 8-ply Connect-4
+  database (UCI Machine Learning Repository #26, 67,557 positions,
+  CC BY 4.0) ships unmodified in `pefforza/scorecard/ground-truth/uci-connect-4/`
+  with its license notice, citation and SHA-256. The scorecard checks that
+  Pefforza's rules generate exactly its positions, that the opening book
+  agrees with every label it covers, and how many labels the exact solver
+  proves within the `impossible` move budget (unfinished proofs are
+  counted). The README shows these checks in a generated table.
+- **Pascal Pons' six solver benchmark sets** (6 x 1,000 positions with
+  exact scores) in the scorecard: the exact solver's exact-score match,
+  wrong and unfinished proofs and time per set, and the book's score on the
+  benchmark positions it holds. The files carry no license, so they are
+  not shipped: `pefforza/scorecard/ground-truth/pons-benchmark/` pins their
+  SHA-256s and the scorecard downloads them into a local cache
+  (`PEFFORZA_CACHE_DIR` overrides its location), refusing any other bytes.
+- **Held-out set** (`pefforza/agent/data/heldout_positions.json`): 3,000
+  off-book mid-game positions with exact scores, none of which - up to
+  mirroring - is on the opening book's lines, in the neural network's
+  training set or in the oracle. The scorecard grades every tier on it and
+  proves the disjointness on every run (`heldout.disjoint`), and
+  `tests/test_heldout.py` fails when the book, the oracle, the network or
+  its training set changes without the set being rebuilt. Built by
+  `scripts/build_heldout_set.py`; the training set's canonical keys are
+  kept in `pefforza/agent/data/neural_training_keys.xz`
+  (`scripts/build_training_keys.py`).
+- `python -m pefforza.agent.evaluate --oracle --oracle-set heldout` grades a
+  tier on the held-out set; `--oracle-stride N` grades every N-th position,
+  as the scorecard's samples do.
+- A rate with no failure records `failure_upper95`, the exact one-sided 95%
+  bound on the failure rate (about 3/n).
+- `impossible` logs every move whose proof did not finish within the
+  budget (INFO: `impossible: no proof within ... s at ply ...; playing the
+  tactically-safe fallback, column ...`).
+- **Compiled search core.** The exact solver's search runs in a C extension
+  (`pefforza._csolver`), a port of the Python search that visits exactly
+  the same nodes and returns the same values, much faster
+  (`python scripts/check_csolver.py` prints both backends' times). Releases ship prebuilt
+  wheels for CPython 3.10-3.13 on Linux (x86_64, aarch64), Windows (x64)
+  and macOS (arm64, x86_64), each checked against the Python search before
+  publishing. Building from source without a C compiler still works, on the
+  pure-Python search, and an extension that is built but cannot be loaded
+  is logged as a warning; `PEFFORZA_PURE_PYTHON=1` forces it. The search
+  releases the GIL for other threads. The scorecard records the backend
+  (`meta.solver_backend`) and does not compare timings across backends.
+
+### Changed
+
+- With the compiled core, `impossible` gives every off-book position its
+  full move budget, so a shallow off-book position (a game joined in
+  progress) can take up to 3 s instead of 50 ms; the 50 ms probe below
+  ply 14 remains only on the pure-Python search.
+- Wheels are now platform-specific (`pefforza-X.Y.Z-cp3XX-...whl`) instead
+  of `py3-none-any`; the sdist builds the extension when it can.
+- `neural` is no longer graded on the oracle, because its network was
+  trained on part of it; the README's strength table drops its row and the
+  held-out table reports it instead. The scorecard declares the
+  `oracle.*.neural.*` metrics retired (`meta.retired`), and `compare` lists
+  a declared retirement with its reason instead of failing on it.
+- The package license expression is now `AGPL-3.0-or-later AND CC-BY-4.0`,
+  because the wheel includes Tromp's CC BY 4.0 database; its notice is
+  installed with the package's license files.
+
+### Fixed
+
+- The wheel smoke test imported the source checkout instead of the
+  installed wheel for its `python -c` / `python -m` checks; it now runs
+  them outside the checkout, and also loads the bundled dataset and runs
+  the smoke scorecard from the wheel.
+
 ## [0.6.0] - 2026-12-11
 
 First published release (PyPI and GitHub). Versions 0.2.0-0.5.0 below were
@@ -15,8 +96,9 @@ development milestones on `main`: they were never tagged or published.
 Measured strength of this release, value-preserving moves against the exact
 oracle (`python -m pefforza.agent.evaluate --oracle --difficulty <tier>
 --oracle-source line|random`, Ryzen 5 5600X, 95% Wilson intervals):
-`impossible` 545/546 game-line positions (99.0-100%) and 170/183 random
-positions (88.2-95.8%); `neural` 526/546 and 170/183, not held out (395 of
+`impossible` 545/546 game-line positions (99.0-100%) and 166 to 170 of 183
+random positions in five runs (the count depends on how many proofs
+finish within the budget); `neural` 526/546 and 170/183, not held out (395 of
 the 729 oracle positions are in its training set). Vision is tested on
 rendered scenes only.
 
@@ -27,7 +109,7 @@ rendered scenes only.
   strongly optimal move for every position the AI can reach up to ply 17,
   for both colors; past the book the exact solver proves a move whenever
   the proof fits the 3 s budget. On the oracle set's game lines the tier is
-  value-preserving on 545 of 546 positions.
+  value-preserving on 545 of 546 positions on a Ryzen 5 5600X.
 - **Exact oracle evaluation** (`pefforza.agent.oracle`,
   `python -m pefforza.agent.evaluate --oracle --difficulty <tier>`): grades
   every move of any tier or checkpoint against native-solver scores for all

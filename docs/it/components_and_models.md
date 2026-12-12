@@ -18,8 +18,9 @@ ciascun blocco logico e le strutture dati che modellano il gioco.
 | [pefforza/agent/difficulty.py](../../pefforza/agent/difficulty.py) | File | Registro delle difficoltà | Associa i nomi dei livelli alle factory degli agenti. |
 | [pefforza/agent/minimax.py](../../pefforza/agent/minimax.py) | File | Baseline negamax a matrice + safety net | Riferimento di correttezza per i motori bitboard. |
 | [pefforza/agent/search/](../../pefforza/agent/search/) | Cartella | Motori bitboard | `BitPosition`, alpha-beta del livello `hard`, `PerfectSolver`, `OpeningBook`. |
+| [pefforza/_csolver.c](../../pefforza/_csolver.c) | File | Nucleo di ricerca compilato | Estensione C opzionale `pefforza._csolver`: la ricerca del solver esatto, stessi nodi e valori del riferimento Python. |
 | [pefforza/agent/oracle.py](../../pefforza/agent/oracle.py) | File | Valutazione con oracolo esatto | Valuta qualsiasi agente mossa per mossa contro i punteggi del solver. |
-| `pefforza/agent/data/` | Cartella | Dati inclusi | `opening_book.xz` (533k posizioni), `oracle_positions.json` (729 posizioni). |
+| `pefforza/agent/data/` | Cartella | Dati inclusi | `opening_book.xz` (533k posizioni), `oracle_positions.json` (729 posizioni), `heldout_positions.json` (3.000 posizioni held-out), `neural_training_keys.xz` (chiavi canoniche delle 308k posizioni di addestramento della rete). |
 | [pefforza/agent/networks.py](../../pefforza/agent/networks.py) | File | Tronco della rete neurale | `Connect4CNN`, un features extractor SB3. |
 | [pefforza/agent/train.py](../../pefforza/agent/train.py) | File | Addestramento | Distillazione dal solver e PPO (entrambi i colori, avversario selezionabile). |
 | [pefforza/agent/evaluate.py](../../pefforza/agent/evaluate.py) | File | Valutazione headless | Partite tra agenti, oracolo, confronto tra livelli. |
@@ -100,7 +101,11 @@ ciascun blocco logico e le strutture dati che modellano il gioco.
 * `BitboardSearchAgent`: alpha-beta a profondità 8 con transposition table,
   il livello `hard`, vincolato alla baseline a matrice da test differenziali.
 * `PerfectSolver`: solver esatto vittoria/pareggio/sconfitta; `solve_root`
-  dimostra le mosse radice a turni alternati entro un budget di tempo.
+  dimostra le mosse radice a turni alternati entro un budget di tempo. La
+  ricerca gira sul nucleo compilato `pefforza._csolver`
+  ([pefforza/_csolver.c](../../pefforza/_csolver.c), un porting della
+  ricerca Python che visita gli stessi nodi) quando l'estensione è
+  compilata, altrimenti in Python puro.
 * `OpeningBook`: mosse fortemente ottimali per ogni posizione che l'IA può
   raggiungere fino al ply 17, indicizzate da chiavi bitboard canoniche per
   simmetria.

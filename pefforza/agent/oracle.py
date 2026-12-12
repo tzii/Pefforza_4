@@ -35,6 +35,9 @@ from pefforza.constants import COLS, ROWS
 from pefforza.rules import Board, available_columns
 
 DEFAULT_ORACLE_PATH = Path(__file__).resolve().parent / "data" / "oracle_positions.json"
+# Off-book positions disjoint from the book lines, the oracle and the neural
+# training set (scripts/build_heldout_set.py, pefforza.scorecard.heldout).
+DEFAULT_HELDOUT_PATH = DEFAULT_ORACLE_PATH.with_name("heldout_positions.json")
 
 # Ply buckets used in reports: opening, early middlegame, middlegame, endgame.
 DEFAULT_BUCKETS: tuple[tuple[int, int], ...] = ((0, 11), (12, 17), (18, 25), (26, 41))
@@ -160,6 +163,7 @@ def oracle_evaluate(
 
 __all__ = [
     "DEFAULT_BUCKETS",
+    "DEFAULT_HELDOUT_PATH",
     "DEFAULT_ORACLE_PATH",
     "BucketStats",
     "OraclePosition",

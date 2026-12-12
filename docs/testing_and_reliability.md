@@ -20,9 +20,16 @@ python -m pytest --cov=pefforza
 
 CI runs the suite with ruff and mypy on Python 3.10-3.13 (Ubuntu) plus
 Windows and macOS, and enforces a coverage floor (`fail_under` in
-`pyproject.toml`, a ratchet that only goes up). A separate job builds the
-wheel, installs it in a clean venv and checks the console scripts, the
-bundled checkpoint and the opening book.
+`pyproject.toml`, a ratchet that only goes up). Every leg must build the
+compiled search core; one leg (Ubuntu, Python 3.10) runs the whole suite on
+the pure-Python search instead (`PEFFORZA_PURE_PYTHON=1`). A separate job
+builds the wheel, installs it in a clean venv and checks the console
+scripts, the bundled checkpoint, the opening book and the compiled core
+against the Python search (`scripts/check_csolver.py`), and also installs
+the sdist with no working C compiler to check that the pure-Python
+fallback installs and plays. The `wheels` job builds the release wheels
+with cibuildwheel on Linux (x86_64, aarch64), Windows and macOS (arm64,
+x86_64) and runs the same check on each.
 
 ### Test files
 
@@ -33,8 +40,13 @@ bundled checkpoint and the opening book.
 | [test_minimax.py](../tests/test_minimax.py) | Matrix baseline | Fixed-depth search, time budget, iterative deepening. |
 | [test_bitboard_search.py](../tests/test_bitboard_search.py) | `hard` engine | Differential tests against the matrix baseline (same score and move), with/without TT, under mirroring. |
 | [test_perfect_solver.py](../tests/test_perfect_solver.py), [test_exact_agent.py](../tests/test_exact_agent.py) | Exact solver | Exact scores, threat pruning, symmetry, anytime `solve_root` guarantees. |
+| [test_csolver.py](../tests/test_csolver.py) | Compiled search core | Same scores **and node counts** as the Python search on oracle and held-out positions (with a colliding 2^10 table and a 2^16 one), same `analyze` and `solve_root` decisions, node limits, deadlines, GIL release and refusal of concurrent calls, argument validation, backend selection, a broken extension logged. Skips without the extension unless `PEFFORZA_REQUIRE_CSOLVER=1` (set in CI). |
 | [test_opening_book.py](../tests/test_opening_book.py) | Opening book | Format round trip, mirrored lookups, corruption handling, **closure** (following its own book the AI never leaves it before ply 17, whatever the opponent plays), tier wiring. |
 | [test_oracle.py](../tests/test_oracle.py) | Exact oracle | Well-formed set, **every book move exactly optimal** against independent scores, `impossible` perfect on the endgame slice, CLI. |
+| [test_tromp.py](../tests/test_tromp.py) | External ground truth | Dataset checksums are enforced (a changed file is refused), the `.Z` decoder round-trips and rejects corrupt streams, row parsing rejects floating stones and won positions, Tromp's 67,557 positions are exactly the set Pefforza's rules generate, the book agrees with every label it covers, and a wrong book value or a wrong proof is counted. |
+| [test_pons.py](../tests/test_pons.py) | External ground truth | Pons' sets are pinned by checksum and not shipped; move-sequence parsing rejects illegal and finished games; the download is verified, cached, re-fetched when the cache is corrupt and refused when the bytes differ (against a local HTTP server, no internet); the per-set metrics count exact, wrong and unfinished proofs (on synthetic sets, since the real files may not be redistributed). |
+| [test_scorecard.py](../tests/test_scorecard.py) | Scorecard | Wilson intervals, perft against OEIS A212693, move provenance of `impossible`, every compare rule (deterministic, clock-dependent, removed and retired metrics), README rendering and `--check`, the CLI end to end. |
+| [test_heldout.py](../tests/test_heldout.py) | Leakage check | No held-out position, up to mirroring, is on the book's lines, in the network's training set or in the oracle, and the set records the bundled book, oracle, training set and model; every kind of overlap, a stale record and a retrained model are each caught; the training-key file format; `evaluate --oracle-set heldout`. |
 | [test_blocks_threats.py](../tests/test_blocks_threats.py) | Tactical safety | `medium`, `hard` and `impossible` always block a three or take an immediate win. |
 | [test_difficulty.py](../tests/test_difficulty.py), [test_evaluate.py](../tests/test_evaluate.py), [test_full_game_sim.py](../tests/test_full_game_sim.py) | Tiers and harness | Registry, fallbacks, full simulated games. |
 | [test_train.py](../tests/test_train.py) | Neural pipeline | CNN shapes, teacher targets, distillation learns, save/load round trip, both-color wrapper, PPO smoke run. |
@@ -58,7 +70,30 @@ optimal* if it also has the best score (fastest win / slowest loss):
 python -m pefforza.agent.evaluate --oracle --difficulty impossible
 ```
 
-The README reports the current numbers for every tier.
+### The scorecard
+
+`python -m pefforza.scorecard` measures every claim at once and writes
+`scorecard.json`: perft against [OEIS A212693](https://oeis.org/A212693),
+the rules, opening book and exact solver against John Tromp's 8-ply
+database (UCI #26, shipped unmodified in
+`pefforza/scorecard/ground-truth/uci-connect-4/` with its CC BY 4.0
+notice and checksum), the exact solver and the book against Pascal Pons'
+six benchmark sets (downloaded on first use and verified against pinned
+checksums, since they may not be redistributed), every tier but `neural`
+on the oracle and every tier on the held-out set (with sample sizes, 95%
+Wilson intervals, the positions each tier gets wrong, and for `impossible`
+how many moves came from the book, a finished proof, the budget fallback or
+the safety net, plus latency percentiles), together with the command, git
+commit, machine and data checksums. The held-out set
+(`pefforza/agent/data/heldout_positions.json`, 3,000 off-book mid-game
+positions) is proven on every run to share no position, up to mirroring,
+with the book's lines, the network's training set or the oracle; `neural`
+is graded only there, because its network was trained on part of the
+oracle. CI runs the scorecard on every pull request, shows it next to the
+committed baseline `benchmarks/scorecard.json` and fails on any regression;
+the README's strength, held-out and ground-truth tables are generated from that file
+(`python -m pefforza.scorecard render README.md`). Rules and the update
+procedure: [benchmarks/README.md](../benchmarks/README.md).
 
 ---
 

@@ -11,6 +11,14 @@ source .venv/bin/activate      # macOS / Linux
 pip install -e ".[dev]"
 ```
 
+With a C compiler available, the install also builds the solver's C
+extension (`pefforza/_csolver.c`); without one everything still works on
+the slower pure-Python search, and `tests/test_csolver.py` skips (CI sets
+`PEFFORZA_REQUIRE_CSOLVER=1`, so there it fails instead). Rebuild after
+editing the C file with `pip install -e .`. The C search is a port of
+`PerfectSolver._negamax`: change both together, since the tests require
+the same node counts and values from each.
+
 ## Workflow
 
 1. Branch from `main`.
@@ -40,20 +48,44 @@ pip install -e ".[dev]"
 
 ## Regenerating bundled data
 
-The opening book, the oracle set and the neural-tier teacher data are built
-offline with Pascal Pons' native solver (AGPL-3.0, like this project); the
-build instructions are in `scripts/native_solver.py`. All three scripts are
-seeded and deterministic:
+The opening book, the oracle set, the neural-tier teacher data and the
+held-out set are built offline with Pascal Pons' native solver (AGPL-3.0,
+like this project); the build instructions are in
+`scripts/native_solver.py`. The scripts are seeded and deterministic:
 
 ```bash
 python scripts/build_opening_book.py --solver path/to/c4solver --max-ply 17
 python scripts/build_oracle_set.py   --solver path/to/c4solver
 python scripts/build_teacher_set.py  --solver path/to/c4solver --games 30000 --out teacher.npz
 python -m pefforza.agent.train --teacher teacher.npz --epochs 12     --out pefforza/agent/models/notebook_model.zip
+python scripts/build_training_keys.py --teacher teacher.npz
+python scripts/build_heldout_set.py  --solver path/to/c4solver
 ```
 
-After regenerating, re-run `python -m pefforza.agent.evaluate --oracle
---difficulty impossible` (and `neural`) and update the README numbers.
+`teacher.npz` is too large to commit; `build_training_keys.py` keeps the
+canonical keys of its positions, with the SHA-256 of the file and of the
+model, in `pefforza/agent/data/neural_training_keys.xz`. The held-out set
+records the SHA-256 of the book, the oracle, the teacher data and the model
+it is disjoint from, so after rebuilding any of them, rebuild the training
+keys (if the model changed) and the held-out set too: `tests/test_heldout.py`
+and the scorecard fail until you do.
+
+After regenerating, open a pull request: CI re-runs the scorecard and
+fails on any regression. If the numbers improve, commit the CI `scorecard`
+artifact as `benchmarks/scorecard.json` and regenerate the README tables
+with `python -m pefforza.scorecard render README.md`
+([benchmarks/README.md](benchmarks/README.md)); never type them by hand.
+
+## External datasets
+
+Ground truth from outside the project lives in
+`pefforza/scorecard/ground-truth/<name>/`, one directory per dataset, with
+a `README.md` (source, license, citation, how it is used), a `LICENSE.md`
+notice and a `SHA256SUMS` file that the scorecard enforces. These files are
+downloaded, not generated: never edit them. Adding a dataset, or shipping
+one in the wheel, is a licensing decision for the maintainer; record the
+license in `pyproject.toml` (`license` and `license-files`) when the data
+ships.
 
 ## Releasing
 
@@ -66,7 +98,9 @@ After regenerating, re-run `python -m pefforza.agent.evaluate --oracle
    `git tag vX.Y.Z && git push origin vX.Y.Z`. If the date in the changelog
    is not the tag date, fix it first.
 3. The `Release` workflow checks that the tag, the version and the changelog
-   agree, builds and verifies the distributions, publishes to PyPI through
+   agree, builds the sdist and the prebuilt wheels with the compiled solver
+   (cibuildwheel, configured in `pyproject.toml`), checks every wheel's
+   compiled search against the Python one, publishes to PyPI through
    Trusted Publishing, and creates the GitHub release from the changelog
    section. (One-time PyPI setup: add a pending trusted publisher for project
    `pefforza`, owner `tzii`, repository `Pefforza_4`, workflow `release.yml`,

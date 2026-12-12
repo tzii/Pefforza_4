@@ -12,7 +12,16 @@ a move end to end, and extend the system.
 ### Prerequisites
 
 * Python 3.10, 3.11, 3.12 or 3.13.
-* No C/C++ compiler is needed: PyTorch and OpenCV ship as prebuilt wheels.
+* A C compiler is optional. Installing a released version needs none: the
+  release publishes prebuilt wheels with the compiled solver for CPython
+  3.10-3.13 on Linux (x86_64, aarch64), Windows (x64) and macOS (arm64,
+  x86_64), and PyTorch and OpenCV ship as wheels too. An editable or source
+  install builds the solver's C extension (`pefforza/_csolver.c`) when a
+  compiler is available (Visual Studio Build Tools on Windows, the Xcode
+  command-line tools on macOS, gcc or clang on Linux); without one it still
+  installs and the engine uses the slower pure-Python search. Check with
+  `python -c "from pefforza.agent.search.perfect import c_solver_available; print(c_solver_available())"`,
+  and rebuild after editing the C file with `pip install -e .`.
   (Regenerating the bundled data needs a native solver build - see
   [CONTRIBUTING.md](../CONTRIBUTING.md#regenerating-bundled-data).)
 
@@ -140,13 +149,21 @@ yellow, the human red):
    (`scripts/build_teacher_set.py`), or reuse an existing `.npz`.
 2. Distill: `python -m pefforza.agent.train --teacher teacher.npz --epochs 12
    --out candidate.zip`; optionally fine-tune with PPO via `--init`.
-3. Compare with the oracle and head to head before replacing
-   `pefforza/agent/models/notebook_model.zip`:
+3. Compare on the held-out set and head to head before replacing
+   `pefforza/agent/models/notebook_model.zip` (not on the oracle: the
+   bundled network was trained on part of it):
    ```bash
-   python -m pefforza.agent.evaluate --oracle --model candidate.zip
+   python -m pefforza.agent.evaluate --oracle --oracle-set heldout --model candidate.zip
    python -m pefforza.agent.evaluate --model candidate.zip --opponent model \
        --opponent-model pefforza/agent/models/notebook_model.zip --games 200
    ```
+   The held-out set is disjoint from the bundled network's training set
+   only. If the candidate learned from other teacher data, some held-out
+   positions may be in it: regenerate the training keys
+   (`python scripts/build_training_keys.py --teacher teacher.npz --model candidate.zip`)
+   and the held-out set (`scripts/build_heldout_set.py`) before trusting its
+   score. After the replacement, `tests/test_heldout.py` fails until both
+   are rebuilt for the new model.
 
 ### Real webcam regression photos
 

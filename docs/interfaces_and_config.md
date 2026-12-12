@@ -19,7 +19,8 @@ After `pip install -e .` (or a wheel install) the console scripts are on the
 | `pefforza-physical` / `python play_physical.py` | AR assistant for a physical board | `--difficulty`, `--ai-color` (red, yellow), `--camera`, `--watch`, `--stable-frames`, `--voice`/`--no-voice`, `--model`, `--seed` | [play_physical.py](../pefforza/cli/play_physical.py) |
 | `python main.py` | Continuous AR assistant (= `pefforza-physical --watch --voice --ai-color yellow`) | any `pefforza-physical` argument, e.g. `--no-voice` | [main.py](../main.py) |
 | `python -m pefforza.vision.diagnose` | Live vision diagnostics | `--camera`, `--flip` | [diagnose.py](../pefforza/vision/diagnose.py) |
-| `python -m pefforza.agent.evaluate` | Matches, tier comparison, oracle grading | `--difficulty`, `--model`, `--opponent` (random, heuristic, minimax, self, model), `--games`, `--oracle`, `--oracle-source` (all, line, random) | [evaluate.py](../pefforza/agent/evaluate.py) |
+| `python -m pefforza.scorecard` | Every measured claim in one `scorecard.json`; `compare BEFORE AFTER` fails on regressions; `render README.md` regenerates the strength table | `--profile` (full, smoke), `--out`; `compare`, `render --scorecard --check` | [scorecard/](../pefforza/scorecard/) |
+| `python -m pefforza.agent.evaluate` | Matches, tier comparison, oracle grading | `--difficulty`, `--model`, `--opponent` (random, heuristic, minimax, self, model), `--games`, `--oracle`, `--oracle-set` (oracle, heldout), `--oracle-source` (all, line, random), `--oracle-stride` | [evaluate.py](../pefforza/agent/evaluate.py) |
 | `python -m pefforza.agent.train` | Solver distillation or PPO training | `--teacher`, `--epochs`, `--out`; PPO: `--timesteps`, `--iterations`, `--opponent` (random, heuristic, hard), `--init` | [train.py](../pefforza/agent/train.py) |
 | `python scripts/build_opening_book.py` | Regenerate the opening book (native solver) | `--solver`, `--max-ply` | [script](../scripts/build_opening_book.py) |
 | `python scripts/build_oracle_set.py` | Regenerate the oracle set | `--solver`, `--seed` | [script](../scripts/build_oracle_set.py) |
@@ -44,6 +45,7 @@ After `pip install -e .` (or a wheel install) the console scripts are on the
 |:---|:---|:---|:---|
 | `PEFFORZA_TTS_BACKEND` | Environment variable | empty (use `pyttsx3`) | `null` forces the silent `NullBackend`. |
 | `SDL_VIDEODRIVER` | Environment variable | platform default | `dummy` runs Pygame headless (used by the tests). |
+| `PEFFORZA_PURE_PYTHON` | Environment variable | empty (compiled search when built) | `1` forces the pure-Python search, the compiled core's reference (slower; `impossible` then probes plies below 14 for 50 ms only). |
 | `ROWS`, `COLS`, `WIN_LENGTH` | [constants.py](../pefforza/constants.py) | `6`, `7`, `4` | Board geometry; code-only. |
 | `DEFAULT_MODEL_PATH` | [constants.py](../pefforza/constants.py) | `pefforza/agent/models/notebook_model.zip` | Bundled neural checkpoint. |
 | `IMPOSSIBLE_TIME_BUDGET` | [difficulty.py](../pefforza/agent/difficulty.py) | `3.0` s | Solver budget past the opening book. |

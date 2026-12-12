@@ -43,14 +43,26 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    una partita già iniziata (ad esempio su una scacchiera fisica dove
    qualcun altro ha giocato l'apertura), le posizioni poco profonde possono
    non essere dimostrabili entro il budget e la mossa è il ripiego
-   tatticamente sicuro: conservano il valore 170 delle 183 posizioni
-   casuali dell'oracolo (92,9%, IC 95% 88,2-95,8%).
-2. **Dimostrazioni che dipendono dalla CPU anche sulle linee di gioco**:
+   tatticamente sicuro. Con la ricerca compilata, 175 delle 183 posizioni
+   casuali dell'oracolo hanno conservato il valore, sia sul runner di CI sia
+   su un Ryzen 5 5600X; gli 8 errori sono posizioni tra i ply 3 e 9 la cui
+   dimostrazione non rientra nel budget. Il numero dipende da quante
+   dimostrazioni finiscono in tempo, quindi dalla CPU e dall'esecuzione. Le tabelle del README, generate da
+   `benchmarks/scorecard.json`, riportano i dati del runner di CI, comprese
+   le 3.000 posizioni fuori dal book del set held-out. Ogni mossa di ripiego
+   viene registrata nel log a livello INFO
+   (`impossible: no proof within ... s at ply ...`), così una partita mostra
+   quando il livello non stava giocando una mossa dimostrata.
+2. **Senza la ricerca compilata, le dimostrazioni dipendono dalla CPU**:
    oltre il book una mossa è dimostrata solo se la dimostrazione rientra nel
-   budget di 3 s. Una delle 546 posizioni delle linee di gioco dell'oracolo
-   (`444443333147667773`) richiede 4,3 s su un Ryzen 5 5600X, quindi il
-   livello gioca il ripiego e perde una partita vinta; macchine più lente
-   possono sbagliarne di più.
+   budget di 3 s. Con la ricerca compilata la mossa più lenta delle linee di
+   gioco dell'oracolo richiede 0,008 s sul runner di CI e la più lenta del
+   set held-out 1,7 s (tabelle del README). La ricerca in Python puro, usata
+   quando l'estensione non è stata compilata o con `PEFFORZA_PURE_PYTHON=1`,
+   è molto più lenta: lì una posizione delle linee di gioco
+   (`444443333147667773`, circa 7 ms in C) richiede 4,3 s su un Ryzen 5
+   5600X e finisce al ripiego, e sul runner di CI 27 delle 1.000 posizioni
+   held-out hanno perso il valore.
 3. **Vittoria più rapida oltre il book**: oltre il ply 17 il solver è
    "debole" (vittoria / pareggio / sconfitta), quindi una partita vinta resta
    sempre vinta ma non sempre per la via più rapida (circa il 73% di mosse
@@ -69,11 +81,11 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    l'assistente per ricalibrare.
 7. **Il livello neurale è un'imitazione**: la CNN è distillata dalle
    etichette esatte del solver ed è molto più forte della vecchia policy
-   PPO, ma non è perfetta (vedi il README per il suo punteggio sull'oracolo)
-   e di proposito non è avvolta dalla safety net, così mostra ciò che la
-   rete ha davvero imparato. Il suo punteggio sull'oracolo non è misurato su
-   dati esclusi dall'addestramento: 395 delle 729 posizioni dell'oracolo
-   sono nel suo insieme di addestramento.
+   PPO, ma non è perfetta (vedi il README per il suo punteggio sul set
+   held-out) e di proposito non è avvolta dalla safety net, così mostra ciò
+   che la rete ha davvero imparato. Non viene valutata sull'oracolo, su una
+   parte del quale è stata addestrata: il set held-out non ha posizioni in
+   comune con il suo insieme di addestramento.
 8. **Avvio del modello**: importare Stable-Baselines3/PyTorch per il livello
    `neural` aggiunge circa 1-2 s all'avvio.
 

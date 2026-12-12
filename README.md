@@ -35,9 +35,9 @@ hardware in a terminal or Pygame GUI.
 
 - **Near-perfect play** - the `impossible` tier combines an exact opening
   book (every position it can reach up to ply 17, generated offline by a
-  native solver) with an exact solver under a 3 s budget, and is graded move
-  by move against an exact oracle: 545 of 546 game-line moves keep the
-  game-theoretic outcome ([details](#how-strong-is-each-tier)).
+  native solver) with an exact solver, compiled to C, under a 3 s budget,
+  and is graded move by move against an exact oracle
+  ([measured results](#how-strong-is-each-tier)).
 - **Five AI levels** - random, a 1-ply heuristic, bitboard alpha-beta, the
   book + solver tier, and a convolutional network distilled from exact
   solver labels.
@@ -78,9 +78,10 @@ Plain requirements files work too: `pip install -r requirements-dev.txt`
   - `constants.py`, `rules.py` — board geometry and pure game logic (no heavy deps).
   - `cli/` — entrypoints (`play_cli`, `play_gui`, `play_physical`).
   - `agent/difficulty.py` — the difficulty tier registry.
-  - `agent/search/` — bitboards, the `hard` alpha-beta engine, the exact solver and the opening book.
+  - `agent/search/` — bitboards, the `hard` alpha-beta engine, the exact solver and the opening book; `_csolver.c` — the exact solver's search compiled to C (optional extension, same nodes and values as the Python search).
   - `agent/oracle.py` — exact-oracle grading of any agent.
-  - `agent/data/` — the opening book and the oracle set; `agent/models/` — the neural checkpoint.
+  - `agent/data/` — the opening book, the oracle set, the held-out set and the neural training set's canonical keys; `agent/models/` — the neural checkpoint.
+  - `scorecard/` — `python -m pefforza.scorecard`: every measured claim, compared and rendered into this README; `scorecard/ground-truth/` — datasets from outside the project, each with its license and checksum.
   - `agent/networks.py`, `agent/train.py` — CNN policy, solver distillation and PPO.
   - `envs/connect4_env.py` — Gymnasium environment.
   - `vision/` — board localization, adaptive classification, reading validation, diagnostics.
@@ -93,8 +94,12 @@ Plain requirements files work too: `pip install -r requirements-dev.txt`
 ## Requirements
 
 - Python 3.10 – 3.13
-- No C/C++ toolchain needed. Stable-Baselines3 pulls in PyTorch; CPU is enough
-  for inference and small-scale training.
+- No C/C++ toolchain needed to install a release: its wheels include the
+  compiled solver. A source checkout builds it when a C compiler is present
+  and otherwise falls back to the slower pure-Python search
+  ([details](https://github.com/tzii/Pefforza_4/blob/main/docs/development_and_ops.md#prerequisites)).
+  Stable-Baselines3 pulls in PyTorch; CPU is enough for inference and
+  small-scale training.
 
 ## Play
 
@@ -118,34 +123,114 @@ optimal* if it also wins fastest or loses slowest. *Game lines* (n = 546)
 come from games in which the graded side plays perfectly; *random*
 positions (n = 183) come from two noisy players and are mostly off-book.
 
+<!-- scorecard:strength:begin -->
 | Tier | Value-preserving, game lines | Value-preserving, random | Exactly optimal, game lines |
 |---|---:|---:|---:|
-| `impossible` | 545/546 = 99.8% (99.0-100) | 170/183 = 92.9% (88.2-95.8) | 509/546 = 93.2% (90.8-95.0) |
-| `neural`[^leak] | 526/546 = 96.3% (94.4-97.6) | 170/183 = 92.9% (88.2-95.8) | 490/546 = 89.7% (86.9-92.0) |
-| `hard` | 496/546 = 90.8% (88.1-93.0) | 164/183 = 89.6% (84.4-93.3) | 431/546 = 78.9% (75.3-82.1) |
-| `medium` | 423/546 = 77.5% (73.8-80.8) | 153/183 = 83.6% (77.6-88.3) | 296/546 = 54.2% (50.0-58.3) |
-| `easy` | 358/546 = 65.6% (61.5-69.4) | 116/183 = 63.4% (56.2-70.0) | 181/546 = 33.2% (29.3-37.2) |
+| `impossible` | 546/546 = 100% (99.3-100%) | 175/183 = 95.6% (91.6-97.8%) | 510/546 = 93.4% (91.0-95.2%) |
+| `hard` | 496/546 = 90.8% (88.1-93.0%) | 164/183 = 89.6% (84.4-93.3%) | 431/546 = 78.9% (75.3-82.1%) |
+| `medium` | 423/546 = 77.5% (73.8-80.8%) | 153/183 = 83.6% (77.6-88.3%) | 296/546 = 54.2% (50.0-58.3%) |
+| `easy` | 358/546 = 65.6% (61.5-69.4%) | 116/183 = 63.4% (56.2-70.0%) | 181/546 = 33.2% (29.3-37.2%) |
 
-Brackets are 95% Wilson confidence intervals. Each cell is reproduced by
+Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `7f9d0ccecf` on Intel(R) Xeon(R) 6975P-C (Linux, Python 3.12.16, GitHub Actions, compiled search core), 2026-12-12.
+
+On that machine, with a 3 s budget per move, 0 of its 546 game-line moves came from the budget fallback and 33 of its 183 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
+
+`neural` is not in this table: 395 of the 729 oracle positions (340 game-line, 55 random) are, up to mirroring, in the set its network was trained on. It is graded on the held-out positions below.
+<!-- scorecard:strength:end -->
+
+`python -m pefforza.scorecard` re-measures every number here (and more:
+decision sources, latency percentiles, positions where some move loses the
+value) and writes `scorecard.json`; one cell alone is reproduced by
 `python -m pefforza.agent.evaluate --oracle --difficulty <tier> --oracle-source line`
-(or `random`); measured 2026-12-11 on a Ryzen 5 5600X, Windows 11,
-Python 3.13 (`easy` and `medium` with the default seed 0).
+(or `random`; `easy` and `medium` use seed 0). CI re-runs the scorecard on
+every pull request and fails on any regression
+([how it works](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/README.md)).
 
 `impossible` is not perfect yet. Past its book it proves a move only when
-the proof fits the 3 s budget, so its result depends on the CPU: its one
-game-line miss, `444443333147667773`, needs a 4.3 s proof on the machine
-above, so it plays the tactically-safe fallback and loses a won game. Its
-random-position misses are off-book positions, the kind it meets when it
-joins a game in progress (for example on a physical board).
+the proof fits the 3 s budget, so how often it falls back to the
+tactically-safe move - and whether that loses a won game - depends on the
+CPU. Its random-position misses are off-book positions, the kind it meets
+when it joins a game in progress (for example on a physical board).
 
 `neural` plays from the network alone, without search. Head-to-head
 matches say little about it: every tier except `easy` and `medium` is
 deterministic and openings are not randomized, so a "100-game" match is two
 distinct games, one per color. It draws `hard` with both colors.
 
-[^leak]: Not a held-out measurement: 395 of the 729 oracle positions (340
-    game-line, 55 random) also appear, up to mirroring, in the 308k-position
-    set the bundled network was trained on.
+#### Held-out positions
+
+The oracle's game lines run through the opening book, and the network was
+trained on part of the oracle, so neither measures play the engine has not
+seen before. The held-out set
+([`pefforza/agent/data/heldout_positions.json`](https://github.com/tzii/Pefforza_4/blob/main/pefforza/agent/data/heldout_positions.json),
+built by [`scripts/build_heldout_set.py`](https://github.com/tzii/Pefforza_4/blob/main/scripts/build_heldout_set.py))
+does: off-book mid-game positions scored by the same native solver, none of
+which - up to mirroring - is a book position, one book move after a book
+position, in the network's training set or in the oracle. The scorecard
+proves that again on every run, and fails if the book, the oracle, the
+network or its training set changes without the held-out set being rebuilt.
+
+<!-- scorecard:heldout:begin -->
+3,000 positions between plies 12 and 30, at most 2 per game from 2,200 seeded games in which each side plays the solver's best move with probability 0.6 and a random legal move otherwise; scored by Pons' solver (commit `d6ba50d`). Disjoint from the opening book's lines, the network's training set and the oracle: pass.
+
+| Tier | Positions | Value-preserving | Value-preserving, critical | Exactly optimal |
+|---|---|---:|---:|---:|
+| `impossible` | every 3rd (n = 1,000) | 1000/1000 = 100% (99.6-100%) | 497/497 = 100% (99.2-100%) | 885/1000 = 88.5% (86.4-90.3%) |
+| `neural` | all 3,000 | 2899/3000 = 96.6% (95.9-97.2%) | 1366/1467 = 93.1% (91.7-94.3%) | 2672/3000 = 89.1% (87.9-90.1%) |
+| `hard` | all 3,000 | 2873/3000 = 95.8% (95.0-96.4%) | 1340/1467 = 91.3% (89.8-92.7%) | 2666/3000 = 88.9% (87.7-89.9%) |
+| `medium` | all 3,000 | 2596/3000 = 86.5% (85.3-87.7%) | 1063/1467 = 72.5% (70.1-74.7%) | 2007/3000 = 66.9% (65.2-68.6%) |
+| `easy` | all 3,000 | 2120/3000 = 70.7% (69.0-72.3%) | 587/1467 = 40.0% (37.5-42.5%) | 1047/3000 = 34.9% (33.2-36.6%) |
+
+*Critical* positions are those where at least one legal move loses the value.
+
+With a 3 s budget per move, 0 of `impossible`'s 1000 moves came from the budget fallback; its slowest move took 1.694 s and its p99 was 0.402 s (0.220-0.937). It lost the value in no position.
+
+`impossible` kept the value in all 1,000 positions, which bounds its error rate below 3.0 in 1,000 (one-sided 95%).
+
+One row alone: `python -m pefforza.agent.evaluate --oracle --oracle-set heldout --difficulty <tier>` (`impossible`: add `--oracle-stride 3`).
+<!-- scorecard:heldout:end -->
+
+#### Checked against data from outside the project
+
+The oracle is labelled by the same native solver that built the opening
+book, so a mistake they share would go unnoticed. These checks compare
+Pefforza with counts and labels computed by other people:
+
+<!-- scorecard:ground-truth:begin -->
+| Check | Against | Result |
+|---|---|---:|
+| Legal positions after each ply, 0 to 10 | [OEIS A212693](https://oeis.org/A212693) | pass |
+| Every 8-ply position with no win and no forced move, up to mirroring | Tromp's database[^tromp], 67,557 positions | pass |
+| Opening book: win/draw/loss of the database positions it holds | Tromp's database | 461/461 = 100% (99.2-100%) |
+| Exact solver: win/draw/loss proven within 3 s | every 675th database position (n = 101) | 73/101 = 72.3% (62.9-80.1%) |
+| Opening book: exact score of the benchmark positions it holds | Pons' benchmark[^pons] | 43/43 = 100% (91.8-100%) |
+
+Of the 101 database positions given to the solver, 28 did not finish within the budget and 0 were proven wrong.
+
+The exact solver on Pons' benchmark sets[^pons], exact score proven within 3 s:
+
+| Set | Positions | Exact score | Unfinished | Wrong | Mean time |
+|---|---|---:|---:|---:|---:|
+| End-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
+| Middle-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
+| Middle-Medium | every 10th | 100/100 = 100% (96.3-100%) | 0 | 0 | 0.008 s |
+| Begin-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
+| Begin-Medium | every 20th | 48/50 = 96.0% (86.5-98.9%) | 2 | 0 | 0.465 s |
+| Begin-Hard | every 20th | 10/50 = 20.0% (11.2-33.0%) | 40 | 0 | 2.590 s |
+<!-- scorecard:ground-truth:end -->
+
+[^tromp]: John Tromp's Connect-4 database (1995), UCI Machine Learning
+    Repository dataset 26, [doi:10.24432/C59P43](https://doi.org/10.24432/C59P43),
+    licensed CC BY 4.0. It ships unmodified, with its checksum and license
+    notice, in [`pefforza/scorecard/ground-truth/uci-connect-4/`](https://github.com/tzii/Pefforza_4/tree/main/pefforza/scorecard/ground-truth/uci-connect-4).
+
+[^pons]: The six 1,000-position test sets of Pascal Pons'
+    [solver tutorial](http://blog.gamesolver.org/solving-connect-four/02-test-protocol/),
+    with exact scores. They carry no license, so they are not shipped: the
+    scorecard downloads them and checks pinned SHA-256s
+    ([details](https://github.com/tzii/Pefforza_4/tree/main/pefforza/scorecard/ground-truth/pons-benchmark)).
+    Pefforza's book was generated with Pons' solver, so the book row checks
+    against an independently published reference, not an independent author.
 
 Details: [search engine notes](https://github.com/tzii/Pefforza_4/blob/main/docs/search_engine.md).
 
@@ -292,6 +377,11 @@ the AI plays Yellow, translate between the two views with
 Released under the [GNU Affero General Public License v3.0 or later](https://github.com/tzii/Pefforza_4/blob/main/LICENSE).
 See `LICENSE` for the full text. The bundled opening book and oracle set were
 generated with [Pascal Pons' Connect Four solver](https://github.com/PascalPons/connect4)
-(AGPL-3.0). Contributor guidance lives in
+(AGPL-3.0). John Tromp's Connect-4 database
+([UCI #26](https://archive.ics.uci.edu/dataset/26/connect+4),
+[doi:10.24432/C59P43](https://doi.org/10.24432/C59P43)), used by the
+scorecard and shipped unmodified in `pefforza/scorecard/ground-truth/uci-connect-4/`,
+is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Contributor guidance lives in
 [CONTRIBUTING.md](https://github.com/tzii/Pefforza_4/blob/main/CONTRIBUTING.md) and
 [AGENTS.md](https://github.com/tzii/Pefforza_4/blob/main/AGENTS.md).
