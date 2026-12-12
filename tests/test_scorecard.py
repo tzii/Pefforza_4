@@ -472,7 +472,18 @@ def test_heldout_block(smoke_card):
 def test_cli_run_compare_render(tmp_path: Path):
     out = tmp_path / "scorecard.json"
     assert main(["--profile", "smoke", "--out", str(out)]) == 0
-    assert main(["compare", str(out), str(out)]) == 0
+    # A file compared with itself has no regression, except a move over its
+    # time limit, which fails on its own (unit-tested on fixed values above).
+    # A move that exhausts the smoke profile's 0.2 s budget leaves only 20 ms
+    # of slack, less than a stall on a shared CI runner, so this wiring test
+    # caps the measured times at their limit instead of grading the runner.
+    timed = json.loads(out.read_text(encoding="utf-8"))
+    for metric in timed["metrics"].values():
+        if metric.get("limit") is not None:
+            metric["value"] = min(metric["value"], metric["limit"])
+    same = tmp_path / "same.json"
+    same.write_text(json.dumps(timed), encoding="utf-8")
+    assert main(["compare", str(same), str(same)]) == 0
     assert main(["compare", str(tmp_path / "missing.json"), str(out)]) == 0
 
     worse = json.loads(out.read_text(encoding="utf-8"))
