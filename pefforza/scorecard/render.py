@@ -106,29 +106,80 @@ def ground_truth_block(card: dict[str, Any]) -> str:
     tromp = metrics.get("tromp.positions_match_rules", {})
     sample = metrics.get("tromp.solver.sample", {}).get("value", {})
     solver = metrics.get("tromp.solver.wdl_match", {})
-    lines = [
+    table = [
         "| Check | Against | Result |",
         "|---|---|---:|",
         f"| Legal positions after each ply, 0 to {perft.get('max_ply', '?')} | "
         "[OEIS A212693](https://oeis.org/A212693) | "
         f"{cell('perft.matches_oeis_a212693')} |",
     ]
+    notes = []
     if tromp:
-        lines += [
+        table += [
             "| Every 8-ply position with no win and no forced move, up to mirroring | "
             f"Tromp's database[^tromp], {tromp.get('rows', 0):,} positions | "
             f"{cell('tromp.positions_match_rules')} |",
             "| Opening book: win/draw/loss of the database positions it holds | "
             f"Tromp's database | {cell('tromp.book.wdl_match')} |",
             f"| Exact solver: win/draw/loss proven within {sample.get('time_budget', 0):g} s "
-            f"| every {sample.get('stride')}th database position (n = {solver.get('n')}) | "
+            f"| every {_ordinal(sample.get('stride'))} database position (n = {solver.get('n')}) | "
             f"{cell('tromp.solver.wdl_match')} |",
-            "",
-            f"Of those {solver.get('n')} solver positions, "
+        ]
+        notes.append(
+            f"Of the {solver.get('n')} database positions given to the solver, "
             f"{cell('tromp.solver.unfinished')} did not finish within the budget and "
-            f"{cell('tromp.solver.wrong')} were proven wrong.",
+            f"{cell('tromp.solver.wrong')} were proven wrong."
+        )
+    if "pons.book.exact_match" in metrics:
+        table.append(
+            "| Opening book: exact score of the benchmark positions it holds | "
+            f"Pons' benchmark[^pons] | {cell('pons.book.exact_match')} |"
+        )
+    pons_rows = []
+    budget = None
+    for key in sorted(k for k in metrics if k.startswith("pons.") and k.endswith(".sample")):
+        prefix = key.removesuffix(".sample")
+        info = metrics[key]["value"]
+        budget = info.get("time_budget")
+        pons_rows.append(
+            (
+                _PONS_ORDER.get(str(info.get("set")), 99),
+                f"| {info.get('set')} | every {_ordinal(info.get('stride'))} | "
+                f"{cell(prefix + '.exact_match')} | {cell(prefix + '.unfinished')} | "
+                f"{cell(prefix + '.wrong')} | {cell(prefix + '.mean_seconds')} |",
+            )
+        )
+    lines = table
+    if notes:
+        lines += ["", *notes]
+    if pons_rows:
+        lines += [
+            "",
+            f"The exact solver on Pons' benchmark sets[^pons], exact score proven within "
+            f"{budget:g} s:",
+            "",
+            "| Set | Positions | Exact score | Unfinished | Wrong | Mean time |",
+            "|---|---|---:|---:|---:|---:|",
+            *(row for _, row in sorted(pons_rows)),
         ]
     return "\n".join(lines)
+
+
+_PONS_ORDER = {
+    name: i
+    for i, name in enumerate(
+        ("End-Easy", "Middle-Easy", "Middle-Medium", "Begin-Easy", "Begin-Medium", "Begin-Hard")
+    )
+}
+
+
+def _ordinal(n: object) -> str:
+    if n == 1:
+        return "position"
+    suffix = {1: "st", 2: "nd", 3: "rd"}.get(int(str(n)) % 10, "th")
+    if 10 <= int(str(n)) % 100 <= 20:
+        suffix = "th"
+    return f"{n}{suffix}"
 
 
 BLOCKS: dict[str, Callable[[dict[str, Any]], str]] = {

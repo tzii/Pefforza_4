@@ -127,7 +127,7 @@ positions (n = 183) come from two noisy players and are mostly off-book.
 | `medium` | 423/546 = 77.5% (73.8-80.8%) | 153/183 = 83.6% (77.6-88.3%) | 296/546 = 54.2% (50.0-58.3%) |
 | `easy` | 358/546 = 65.6% (61.5-69.4%) | 116/183 = 63.4% (56.2-70.0%) | 181/546 = 33.2% (29.3-37.2%) |
 
-Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `8adc4e297a` on AMD EPYC 9V74 80-Core Processor (Linux, Python 3.12.16, GitHub Actions), 2026-12-11.
+Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `ccde5e42fc` on AMD EPYC 9V74 80-Core Processor (Linux, Python 3.12.16, GitHub Actions), 2026-12-11.
 
 On that machine, with a 3 s budget per move, 0 of its 546 game-line moves came from the budget fallback and 74 of its 183 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
 <!-- scorecard:strength:end -->
@@ -168,14 +168,34 @@ Pefforza with counts and labels computed by other people:
 | Every 8-ply position with no win and no forced move, up to mirroring | Tromp's database[^tromp], 67,557 positions | pass |
 | Opening book: win/draw/loss of the database positions it holds | Tromp's database | 461/461 = 100% (99.2-100%) |
 | Exact solver: win/draw/loss proven within 3 s | every 675th database position (n = 101) | 14/101 = 13.9% (8.4-21.9%) |
+| Opening book: exact score of the benchmark positions it holds | Pons' benchmark[^pons] | 43/43 = 100% (91.8-100%) |
 
-Of those 101 solver positions, 87 did not finish within the budget and 0 were proven wrong.
+Of the 101 database positions given to the solver, 87 did not finish within the budget and 0 were proven wrong.
+
+The exact solver on Pons' benchmark sets[^pons], exact score proven within 3 s:
+
+| Set | Positions | Exact score | Unfinished | Wrong | Mean time |
+|---|---|---:|---:|---:|---:|
+| End-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.001 s |
+| Middle-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.010 s |
+| Middle-Medium | every 10th | 81/100 = 81.0% (72.2-87.5%) | 19 | 0 | 1.012 s |
+| Begin-Easy | every position | 998/1000 = 99.8% (99.3-99.9%) | 2 | 0 | 0.085 s |
+| Begin-Medium | every 20th | 4/50 = 8.0% (3.2-18.8%) | 46 | 0 | 2.884 s |
+| Begin-Hard | every 20th | 0/50 = 0.0% (0.0-7.1%) | 50 | 0 | 3.000 s |
 <!-- scorecard:ground-truth:end -->
 
 [^tromp]: John Tromp's Connect-4 database (1995), UCI Machine Learning
     Repository dataset 26, [doi:10.24432/C59P43](https://doi.org/10.24432/C59P43),
     licensed CC BY 4.0. It ships unmodified, with its checksum and license
     notice, in [`pefforza/scorecard/ground-truth/uci-connect-4/`](https://github.com/tzii/Pefforza_4/tree/main/pefforza/scorecard/ground-truth/uci-connect-4).
+
+[^pons]: The six 1,000-position test sets of Pascal Pons'
+    [solver tutorial](http://blog.gamesolver.org/solving-connect-four/02-test-protocol/),
+    with exact scores. They carry no license, so they are not shipped: the
+    scorecard downloads them and checks pinned SHA-256s
+    ([details](https://github.com/tzii/Pefforza_4/tree/main/pefforza/scorecard/ground-truth/pons-benchmark)).
+    Pefforza's book was generated with Pons' solver, so the book row checks
+    against an independently published reference, not an independent author.
 
 Details: [search engine notes](https://github.com/tzii/Pefforza_4/blob/main/docs/search_engine.md).
 

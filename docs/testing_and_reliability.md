@@ -36,6 +36,7 @@ bundled checkpoint and the opening book.
 | [test_opening_book.py](../tests/test_opening_book.py) | Opening book | Format round trip, mirrored lookups, corruption handling, **closure** (following its own book the AI never leaves it before ply 17, whatever the opponent plays), tier wiring. |
 | [test_oracle.py](../tests/test_oracle.py) | Exact oracle | Well-formed set, **every book move exactly optimal** against independent scores, `impossible` perfect on the endgame slice, CLI. |
 | [test_tromp.py](../tests/test_tromp.py) | External ground truth | Dataset checksums are enforced (a changed file is refused), the `.Z` decoder round-trips and rejects corrupt streams, row parsing rejects floating stones and won positions, Tromp's 67,557 positions are exactly the set Pefforza's rules generate, the book agrees with every label it covers, and a wrong book value or a wrong proof is counted. |
+| [test_pons.py](../tests/test_pons.py) | External ground truth | Pons' sets are pinned by checksum and not shipped; move-sequence parsing rejects illegal and finished games; the download is verified, cached, re-fetched when the cache is corrupt and refused when the bytes differ (against a local HTTP server, no internet); the per-set metrics count exact, wrong and unfinished proofs (on synthetic sets, since the real files may not be redistributed). |
 | [test_scorecard.py](../tests/test_scorecard.py) | Scorecard | Wilson intervals, perft against OEIS A212693, move provenance of `impossible`, every compare rule (deterministic, clock-dependent, removed metrics), README rendering and `--check`, the CLI end to end. |
 | [test_blocks_threats.py](../tests/test_blocks_threats.py) | Tactical safety | `medium`, `hard` and `impossible` always block a three or take an immediate win. |
 | [test_difficulty.py](../tests/test_difficulty.py), [test_evaluate.py](../tests/test_evaluate.py), [test_full_game_sim.py](../tests/test_full_game_sim.py) | Tiers and harness | Registry, fallbacks, full simulated games. |
@@ -67,7 +68,9 @@ python -m pefforza.agent.evaluate --oracle --difficulty impossible
 the rules, opening book and exact solver against John Tromp's 8-ply
 database (UCI #26, shipped unmodified in
 `pefforza/scorecard/ground-truth/uci-connect-4/` with its CC BY 4.0
-notice and checksum), every tier on the oracle (with sample sizes, 95% Wilson intervals, the
+notice and checksum), the exact solver and the book against Pascal Pons'
+six benchmark sets (downloaded on first use and verified against pinned
+checksums, since they may not be redistributed), every tier on the oracle (with sample sizes, 95% Wilson intervals, the
 positions each tier gets wrong, and for `impossible` how many moves came
 from the book, a finished proof, the budget fallback or the safety net, plus
 latency percentiles), together with the command, git commit, machine and

@@ -191,7 +191,9 @@ def test_smoke_scorecard_has_meta_and_metrics(smoke_card):
         "opening_book.xz",
         "notebook_model.zip",
         "uci-connect-4/connect+4.zip",
+        "pons-benchmark/SHA256SUMS",
     }
+    assert not any(key.startswith("pons.") for key in smoke_card["metrics"])  # no download
     metrics = smoke_card["metrics"]
     assert metrics["perft.matches_oeis_a212693"]["value"] is True
     assert metrics["oracle.line.impossible.value_preserving"]["kind"] == "rate"

@@ -37,6 +37,7 @@ script, il checkpoint incluso e l'opening book.
 | [test_opening_book.py](../../tests/test_opening_book.py) | Opening book | Formato, lookup specchiati, file corrotti, **chiusura** (seguendo il proprio book l'IA non ne esce mai prima del ply 17, qualunque cosa giochi l'avversario), integrazione nel livello. |
 | [test_oracle.py](../../tests/test_oracle.py) | Oracolo esatto | Insieme ben formato, **ogni mossa del book esattamente ottimale** contro punteggi indipendenti, `impossible` perfetto sul finale, CLI. |
 | [test_tromp.py](../../tests/test_tromp.py) | Verità esterna | I checksum dei dataset sono imposti (un file modificato viene rifiutato), il decoder `.Z` fa il giro completo e rifiuta flussi corrotti, il parsing delle righe rifiuta pedine sospese e posizioni già vinte, le 67.557 posizioni di Tromp sono esattamente l'insieme generato dalle regole di Pefforza, il book concorda con ogni etichetta che copre, e un valore sbagliato del book o una dimostrazione sbagliata vengono contati. |
+| [test_pons.py](../../tests/test_pons.py) | Verità esterna | I set di Pons sono fissati tramite checksum e non inclusi; il parsing delle sequenze di mosse rifiuta partite illegali o già finite; il download viene verificato, messo in cache, riscaricato se la cache è corrotta e rifiutato se i byte differiscono (contro un server HTTP locale, senza internet); le metriche per set contano le dimostrazioni esatte, sbagliate e non completate (su set sintetici, perché i file reali non possono essere ridistribuiti). |
 | [test_scorecard.py](../../tests/test_scorecard.py) | Scorecard | Intervalli di Wilson, perft contro OEIS A212693, provenienza delle mosse di `impossible`, ogni regola di confronto (deterministica, dipendente dal clock, metriche rimosse), generazione del README e `--check`, la CLI da capo a fondo. |
 | [test_blocks_threats.py](../../tests/test_blocks_threats.py) | Sicurezza tattica | `medium`, `hard` e `impossible` bloccano sempre un tris o prendono una vittoria immediata. |
 | [test_difficulty.py](../../tests/test_difficulty.py), [test_evaluate.py](../../tests/test_evaluate.py), [test_full_game_sim.py](../../tests/test_full_game_sim.py) | Livelli e harness | Registro, ripieghi, partite simulate complete. |
@@ -69,7 +70,10 @@ scrive `scorecard.json`: il perft confrontato con
 [OEIS A212693](https://oeis.org/A212693), regole, opening book e solver
 esatto confrontati con il database a 8 ply di John Tromp (UCI #26, incluso
 senza modifiche in `pefforza/scorecard/ground-truth/uci-connect-4/` con la
-nota di licenza CC BY 4.0 e il checksum), ogni livello sull'oracolo (con
+nota di licenza CC BY 4.0 e il checksum), solver esatto e book confrontati
+con i sei set di benchmark di Pascal Pons (scaricati al primo utilizzo e
+verificati con checksum fissati, perché non possono essere ridistribuiti),
+ogni livello sull'oracolo (con
 dimensione del campione, intervalli di Wilson al 95%, le posizioni che ogni
 livello sbaglia e, per `impossible`, quante mosse vengono dal book, da una
 dimostrazione completata, dal ripiego a budget scaduto o dalla safety net,

@@ -27,6 +27,13 @@ pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
   agrees with every label it covers, and how many labels the exact solver
   proves within the `impossible` move budget (unfinished proofs are
   counted). The README shows these checks in a generated table.
+- **Pascal Pons' six solver benchmark sets** (6 x 1,000 positions with
+  exact scores) in the scorecard: the exact solver's exact-score match,
+  wrong and unfinished proofs and time per set, and the book's score on the
+  benchmark positions it holds. The files carry no license, so they are
+  not shipped: `pefforza/scorecard/ground-truth/pons-benchmark/` pins their
+  SHA-256s and the scorecard downloads them into a local cache
+  (`PEFFORZA_CACHE_DIR` overrides its location), refusing any other bytes.
 
 ### Changed
 
