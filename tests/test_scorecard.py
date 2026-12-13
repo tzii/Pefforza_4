@@ -22,6 +22,7 @@ from pefforza.scorecard.compare import (
     REGRESSION,
     RETIRED,
     compare,
+    failing_checks,
     format_value,
     regressions,
     to_markdown,
@@ -352,6 +353,55 @@ def test_new_and_removed_metrics():
     status = {r.name: r.status for r in rows}
     assert status == {"fresh": NEW, "old": REGRESSION}
     assert [r.name for r in regressions(rows)] == ["old"]
+
+
+def test_a_failing_check_regresses_without_a_baseline():
+    """Review finding: a new check that failed on its first run was only
+    "new", so the pull request that added it stayed green."""
+    passing, failing = {"kind": "check", "value": True}, {"kind": "check", "value": False}
+    head = _card({"fresh_ok": passing, "fresh_bad": failing})
+    status = {r.name: r.status for r in compare(_card({}), head)}
+    assert status == {"fresh_ok": NEW, "fresh_bad": REGRESSION}
+    # Nor does another profile excuse it.
+    other = _card({"fresh_bad": passing})
+    other["meta"]["profile"] = "other"
+    (row,) = compare(other, _card({"fresh_bad": failing}))
+    assert (row.status, row.note) == (REGRESSION, "check fails")
+    assert failing_checks(head) == ["fresh_bad"]
+
+
+def test_cli_compare_without_a_baseline_still_fails_a_failing_check(tmp_path: Path, capsys):
+    head = tmp_path / "head.json"
+    head.write_text(json.dumps(_card({"bad": {"kind": "check", "value": False}})), "utf-8")
+    assert main(["compare", str(tmp_path / "missing.json"), str(head)]) == 1
+    assert "**check fails**: `bad`" in capsys.readouterr().out
+
+
+def test_every_move_preserving_check(monkeypatch):
+    """One lost value on the game lines fails a check, which compare judges
+    on any machine, unlike the clock-dependent rate."""
+    import pefforza.scorecard.run as run_module
+
+    lines = [p for p in load_oracle_positions() if p.source == "line" and is_critical(p)][:3]
+    assert len(lines) == 3
+
+    def column(p: OraclePosition, keeps: bool) -> int:
+        legal = [c for c, s in enumerate(p.scores) if s is not None]
+        return next(c for c in legal if p.preserves_value(c) == keeps)
+
+    def graded(moves: list[int], prefix: str = "oracle.line.impossible"):
+        replies = iter(moves)
+        monkeypatch.setattr(
+            run_module, "_agent", lambda tier, profile: lambda board, me, valid: next(replies)
+        )
+        return run_module._graded_metrics(prefix, "medium", lines, PROFILES["smoke"])
+
+    best = [column(p, True) for p in lines]
+    one_lost = [column(lines[0], False), *best[1:]]
+    check = graded(one_lost)["oracle.line.impossible.every_move_preserving"]
+    assert check == {"kind": "check", "value": False, "k": 2, "n": 3}
+    assert graded(best)["oracle.line.impossible.every_move_preserving"]["value"] is True
+    assert not any(n.endswith("every_move_preserving") for n in graded(best, "oracle.random.x"))
 
 
 def test_a_declared_retirement_is_not_a_regression():
