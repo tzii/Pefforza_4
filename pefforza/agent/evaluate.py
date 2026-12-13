@@ -255,6 +255,13 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "which is disjoint from the opening book's lines and the neural training set.",
     )
     p.add_argument(
+        "--oracle-file",
+        type=Path,
+        default=None,
+        help="--oracle only: grade on this positions file (oracle or held-out format) "
+        "instead, e.g. a comparison set from scripts/build_heldout_set.py --out.",
+    )
+    p.add_argument(
         "--oracle-source",
         choices=("all", "line", "random"),
         default="all",
@@ -272,6 +279,10 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         p.error("--oracle-stride must be at least 1")
     if args.oracle_set == "heldout" and args.oracle_source != "all":
         p.error("--oracle-source applies to the oracle set only")
+    if args.oracle_file is not None and (
+        args.oracle_set != "oracle" or args.oracle_source != "all"
+    ):
+        p.error("--oracle-file replaces --oracle-set and --oracle-source")
     return args
 
 
@@ -332,7 +343,10 @@ def main(argv: list[str] | None = None) -> int:
             oracle_evaluate,
         )
 
-        if args.oracle_set == "heldout":
+        if args.oracle_file is not None:
+            positions = load_oracle_positions(args.oracle_file)
+            label = f"{args.oracle_file.name}"
+        elif args.oracle_set == "heldout":
             positions = load_oracle_positions(DEFAULT_HELDOUT_PATH)
             label = "held-out"
         else:

@@ -8,6 +8,23 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/build_heldout_set.py --extra-training-keys` builds a comparison
+  set that is also disjoint from a candidate network's training set, and
+  `pefforza.agent.evaluate --oracle-file` grades on it, so a candidate and
+  the bundled network are compared on positions neither learned from. The
+  documented candidate workflow used to fail: the builder refused keys
+  that did not describe the bundled model.
+
+### Fixed
+
+- Distillation feeds its batches to the model's device: on a machine with
+  CUDA, SB3 puts the policy on the GPU and training failed on CPU tensors.
+- `python -m pefforza.agent.train --teacher ...` without `--seed` seeds the
+  initial weights too (seed 0); the seed used to be applied after the model
+  was built, so the documented command did not reproduce the network.
+
 ### Changed
 
 - Releases are published as GitHub releases only, with the sdist and the

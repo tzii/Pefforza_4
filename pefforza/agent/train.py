@@ -209,6 +209,9 @@ def distill(
     val_obs = torch.as_tensor(np.ascontiguousarray(boards[val_idx]), dtype=torch.float32)
 
     policy = model.policy
+    # SB3 puts the policy on CUDA when one is available ("auto"); the
+    # batches go where its weights are.
+    device = model.device
     optimizer = torch.optim.AdamW(policy.parameters(), lr=lr, weight_decay=1e-4)
     steps = epochs * ((len(obs_t) + batch_size - 1) // batch_size)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=lr, total_steps=steps)
@@ -220,9 +223,10 @@ def distill(
         total = 0.0
         for start in range(0, len(obs_t), batch_size):
             idx = perm[start : start + batch_size]
-            logits, value = _policy_outputs(model, obs_t[idx])
-            loss = -(pol_t[idx] * F.log_softmax(logits, dim=-1)).sum(-1).mean()
-            loss = loss + value_weight * F.mse_loss(torch.tanh(value), val_t[idx])
+            logits, value = _policy_outputs(model, obs_t[idx].to(device))
+            target_policy, target_value = pol_t[idx].to(device), val_t[idx].to(device)
+            loss = -(target_policy * F.log_softmax(logits, dim=-1)).sum(-1).mean()
+            loss = loss + value_weight * F.mse_loss(torch.tanh(value), target_value)
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
@@ -249,9 +253,9 @@ def distill(
 def _validate(model: PPO, obs: torch.Tensor, scores: np.ndarray) -> dict[str, float]:
     model.policy.set_training_mode(False)
     with torch.no_grad():
-        logits, _ = _policy_outputs(model, obs)
+        logits, _ = _policy_outputs(model, obs.to(model.device))
     legal = scores != FULL_COLUMN
-    masked = logits.numpy()
+    masked = logits.cpu().numpy()
     masked[~legal] = -np.inf
     choice = masked.argmax(axis=1)
     chosen = scores[np.arange(len(scores)), choice]
@@ -327,8 +331,11 @@ def main(argv: list[str] | None = None) -> None:
     args = _parse_args(argv)
     if args.teacher is not None:
         data = np.load(args.teacher)
-        model = make_model(seed=args.seed)
-        torch.manual_seed(args.seed or 0)
+        # One seed for the initial weights and the batch order, so the same
+        # command trains the same network (on the same platform and library
+        # versions; the saved archive is not byte-identical).
+        seed = 0 if args.seed is None else args.seed
+        model = make_model(seed=seed)
         metrics = distill(
             model,
             data["boards"],
@@ -336,7 +343,7 @@ def main(argv: list[str] | None = None) -> None:
             epochs=args.epochs,
             batch_size=args.batch_size,
             lr=args.lr,
-            seed=args.seed or 0,
+            seed=seed,
         )
         args.out.parent.mkdir(parents=True, exist_ok=True)
         model.save(str(args.out))
