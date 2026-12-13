@@ -92,6 +92,8 @@ class OpeningBook:
         if raw[: len(_MAGIC)] != _MAGIC:
             raise ValueError(f"{path} is not a Pefforza opening book")
         offset = len(_MAGIC)
+        if len(raw) < offset + _HEADER.size:
+            raise ValueError(f"corrupt opening book {path}: truncated header")
         max_ply, count = _HEADER.unpack_from(raw, offset)
         offset += _HEADER.size
         expected = offset + count * 10

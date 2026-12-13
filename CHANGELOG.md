@@ -8,6 +8,16 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Fixed
+
+- The compiled search core refuses a transposition table too large for the
+  platform's address space with `OverflowError`; on a 32-bit build,
+  `table_size_bits` 29 or 30 used to wrap the allocation size around to a
+  tiny buffer. The published wheels are all 64-bit and were not affected.
+- A truncated opening-book header (a file holding only the magic) is
+  reported as a corrupt book, so `impossible` falls back to search instead
+  of crashing on `struct.error`.
+
 ### Changed
 
 - Releases are published as GitHub releases only, with the sdist and the

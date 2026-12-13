@@ -6,7 +6,7 @@
     "impossible_time_budget": 3.0,
     "pefforza_version": "0.6.0",
     "git": {
-      "sha": "7f9d0ccecf0fdb64934e5f18500b9b6d0dc359b7",
+      "sha": "50b0cecef096357d8dbaefb10ade3360f174631e",
       "dirty": false
     },
     "machine": {
@@ -19,8 +19,8 @@
       "ci": true,
       "fingerprint": "Linux|Intel(R) Xeon(R) 6975P-C|4|py3.12"
     },
-    "started_utc": "2026-12-12T12:05:51+00:00",
-    "duration_seconds": 540.7,
+    "started_utc": "2026-12-13T12:18:15+00:00",
+    "duration_seconds": 541.5,
     "solver_backend": "c",
     "native_solver": {
       "repository": "https://github.com/PascalPons/connect4",
@@ -153,17 +153,17 @@
     },
     "oracle.line.impossible.latency_p99": {
       "kind": "seconds",
-      "value": 0.0014,
+      "value": 0.0015,
       "better": "lower",
       "deterministic": false,
       "ci95": [
         0.0012,
-        0.0076
+        0.0078
       ]
     },
     "oracle.line.impossible.latency_max": {
       "kind": "seconds",
-      "value": 0.0076,
+      "value": 0.0078,
       "better": "lower",
       "deterministic": false,
       "limit": 3.0
@@ -234,7 +234,7 @@
     },
     "oracle.random.impossible.latency_p50": {
       "kind": "seconds",
-      "value": 0.0008,
+      "value": 0.0009,
       "better": "lower",
       "deterministic": false,
       "ci95": [
@@ -1175,7 +1175,7 @@
     },
     "pons.L2_R2.max_seconds": {
       "kind": "seconds",
-      "value": 0.1726,
+      "value": 0.1716,
       "better": "lower",
       "deterministic": false
     },
@@ -1260,7 +1260,7 @@
     },
     "pons.L1_R2.mean_seconds": {
       "kind": "seconds",
-      "value": 0.465,
+      "value": 0.4665,
       "better": "lower",
       "deterministic": false
     },
@@ -1305,7 +1305,7 @@
     },
     "pons.L1_R3.mean_seconds": {
       "kind": "seconds",
-      "value": 2.5901,
+      "value": 2.591,
       "better": "lower",
       "deterministic": false
     },
@@ -1454,23 +1454,23 @@
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.0422,
-        0.1009
+        0.0427,
+        0.1017
       ]
     },
     "heldout.impossible.latency_p99": {
       "kind": "seconds",
-      "value": 0.402,
+      "value": 0.4055,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.2196,
-        0.9373
+        0.2204,
+        0.9374
       ]
     },
     "heldout.impossible.latency_max": {
       "kind": "seconds",
-      "value": 1.6938,
+      "value": 1.7066,
       "better": "lower",
       "deterministic": false,
       "limit": 3.0
