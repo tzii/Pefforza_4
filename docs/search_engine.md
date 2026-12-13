@@ -54,7 +54,11 @@ The public `impossible` tier is now backed by the exact solver through
 weak-solved in deterministic order (most winning spots first, center-first
 on ties, transposition hint first) under one real time budget (~3s).
 Whenever a proof fits the budget the move is game-theoretically optimal.
-On timeout the fallback is the first *not yet refuted* root move - a move
+A drawing move counts as proven only once every other root move is refuted.
+On timeout a root move already proven to draw is played, but as
+`timeout_draw`, not as a proof: an unresolved move might have won, so the
+scorecard counts it as an unfinished proof. Without one, the fallback is
+the first *not yet refuted* root move - a move
 already proven losing is never returned while an unresolved one exists -
 and the fallback is *tactically safe*: it avoids an immediate loss whenever
 an avoiding move exists. That is a one-ply guarantee, not a game-theoretic

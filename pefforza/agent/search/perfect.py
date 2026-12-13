@@ -164,7 +164,7 @@ class PerfectResult:
     elapsed: float
 
 
-Outcome = Literal["win_now", "proven_win", "proven_draw", "all_lost", "fallback"]
+Outcome = Literal["win_now", "proven_win", "proven_draw", "all_lost", "timeout_draw", "fallback"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,9 +172,11 @@ class RootResult:
     """Result of :meth:`PerfectSolver.solve_root` (anytime interactive play).
 
     ``outcome`` explains the provenance: ``win_now`` / ``proven_win`` /
-    ``proven_draw`` / ``all_lost`` carry a proof (``proven=True``);
-    ``fallback`` means the budget expired and the move is only guaranteed
-    not to gift an immediate win.
+    ``proven_draw`` / ``all_lost`` carry a proof that the move keeps the
+    game value (``proven=True``). The budget expired on the other two:
+    ``timeout_draw`` plays a move proven to draw at least while another
+    root move was still unresolved and might win, and ``fallback`` a move
+    only guaranteed not to gift an immediate win. Neither is proven.
     """
 
     move: int
@@ -359,11 +361,14 @@ class PerfectSolver:
         Root moves are weak-solved in deterministic order (most winning spots
         first, center-first on ties, transposition hint first) under one
         shared deadline. Returns a proven winning or drawing move whenever a
-        proof fits the budget. On timeout the fallback is the first *not yet
-        refuted* move in that order - a root move already proven losing is
-        never returned while an unresolved one exists - and the fallback is
-        still tactically safe: it never gifts an immediate win. Optimal
-        whenever provable, interactive always.
+        proof fits the budget; a drawing move is proven only once every other
+        root move is refuted. On timeout a move already proven to draw is
+        played (``timeout_draw``, not proven: an unresolved move might win);
+        without one the fallback is the first *not yet refuted* move in that
+        order - a root move already proven losing is never returned while an
+        unresolved one exists - and the fallback is still tactically safe: it
+        never gifts an immediate win. Optimal whenever provable, interactive
+        always.
         """
         if time_budget <= 0:
             raise ValueError("time_budget must be > 0")
@@ -430,6 +435,11 @@ class PerfectSolver:
             # A proven draw beats any unproven move, even on timeout; among
             # several, the deterministic root order decides.
             draw = next(col for col in ordered if col in proven_draws)
+            if timed_out:
+                # Proven not to lose, but an unresolved root move might win:
+                # the draw is only a lower bound on the position's value.
+                return RootResult(draw, "timeout_draw", False, self._nodes, elapsed)
+            # Every other root move was refuted: the draw is the game value.
             return RootResult(draw, "proven_draw", True, self._nodes, elapsed)
         if not timed_out:
             return RootResult(ordered[0], "all_lost", True, self._nodes, elapsed)
