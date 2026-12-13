@@ -94,9 +94,12 @@ Plain requirements files work too: `pip install -r requirements-dev.txt`
 ## Requirements
 
 - Python 3.10 – 3.13
-- No C/C++ toolchain needed to install a release: its wheels include the
-  compiled solver. A source checkout builds it when a C compiler is present
-  and otherwise falls back to the slower pure-Python search
+- No C/C++ toolchain needed to install a release: each
+  [GitHub release](https://github.com/tzii/Pefforza_4/releases) carries
+  wheels with the compiled solver (`pip install` the file for your Python
+  and OS; releases are not on PyPI). A source checkout builds it when a C
+  compiler is present and otherwise falls back to the slower pure-Python
+  search
   ([details](https://github.com/tzii/Pefforza_4/blob/main/docs/development_and_ops.md#prerequisites)).
   Stable-Baselines3 pulls in PyTorch; CPU is enough for inference and
   small-scale training.

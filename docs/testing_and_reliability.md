@@ -136,5 +136,7 @@ procedure: [benchmarks/README.md](../benchmarks/README.md).
   `finally` blocks release the camera, windows and Pygame on every exit
   path.
 * **Supply chain**: CI pins third-party actions by commit SHA and runs with
-  read-only permissions; releases publish through PyPI Trusted Publishing
-  without stored tokens.
+  read-only permissions; releases are built and checked by CI and
+  published as GitHub releases. Publishing to PyPI is off; when switched
+  on it uses Trusted Publishing, without stored tokens, and waits for the
+  maintainer's approval.

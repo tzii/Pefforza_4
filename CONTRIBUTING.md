@@ -100,12 +100,17 @@ ships.
 3. The `Release` workflow checks that the tag, the version and the changelog
    agree, builds the sdist and the prebuilt wheels with the compiled solver
    (cibuildwheel, configured in `pyproject.toml`), checks every wheel's
-   compiled search against the Python one, publishes to PyPI through
-   Trusted Publishing, and creates the GitHub release from the changelog
-   section. (One-time PyPI setup: add a pending trusted publisher for project
-   `pefforza`, owner `tzii`, repository `Pefforza_4`, workflow `release.yml`,
-   environment `pypi`; and create the `pypi` environment in the repository
-   settings.)
+   compiled search against the Python one, and creates the GitHub release
+   with the sdist and wheels attached and the changelog section as notes.
+
+Publishing to PyPI is off. To turn it on: add a pending trusted publisher on
+PyPI (project `pefforza`, owner `tzii`, repository `Pefforza_4`, workflow
+`release.yml`, environment `pypi`), then set the repository variable
+`PYPI_PUBLISH` to `true` (Settings > Secrets and variables > Actions >
+Variables). The `publish` job then uploads every release through Trusted
+Publishing, once a maintainer approves the `pypi` environment (Settings >
+Environments, required reviewer). Uploaded files are permanent: a version
+number can never be uploaded twice.
 
 ## Reporting issues
 

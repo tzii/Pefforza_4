@@ -145,5 +145,8 @@ inglese).
   blocchi `finally` rilasciano camera, finestre e Pygame su ogni percorso
   d'uscita.
 * **Supply chain**: la CI fissa le action di terze parti per SHA del commit e
-  gira con permessi di sola lettura; le release vengono pubblicate con
-  PyPI Trusted Publishing, senza token salvati.
+  gira con permessi di sola lettura; le release vengono compilate e
+  verificate dalla CI e pubblicate come release su GitHub. La
+  pubblicazione su PyPI è disattivata; se attivata usa il Trusted
+  Publishing, senza token salvati, e attende l'approvazione del
+  maintainer.

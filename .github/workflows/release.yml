@@ -1,12 +1,13 @@
 name: Release
 
 # Pushing a version tag (vX.Y.Z) builds the sdist and the prebuilt wheels
-# (with the compiled solver), checks every wheel, publishes them to
-# PyPI via Trusted Publishing (no API token stored in the repository), and
-# creates a GitHub release with the matching CHANGELOG section.
+# (with the compiled solver), checks every wheel, and creates a GitHub
+# release with the files attached and the matching CHANGELOG section.
 #
-# One-time setup on PyPI: add a trusted publisher for this repository with
-# workflow `release.yml` and environment `pypi`.
+# Publishing to PyPI is off. The `publish` job runs only when the repository
+# variable PYPI_PUBLISH is `true`; it then uploads through Trusted
+# Publishing (no API token stored in the repository) after the maintainer
+# approves the `pypi` environment. Setup: CONTRIBUTING.md, "Releasing".
 
 on:
   push:
@@ -127,6 +128,7 @@ jobs:
   publish:
     name: Publish to PyPI
     needs: [sdist, check-wheels]
+    if: vars.PYPI_PUBLISH == 'true'
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -146,7 +148,7 @@ jobs:
 
   github-release:
     name: GitHub release
-    needs: publish
+    needs: [sdist, check-wheels]
     runs-on: ubuntu-latest
     permissions:
       contents: write
