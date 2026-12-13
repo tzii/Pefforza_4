@@ -217,10 +217,13 @@ they mostly measure the book. The held-out set
 measures the search instead: 3,000 mid-game positions from plies 12 to 30,
 none of which is a book position or one book move after one (nor in the
 oracle or the network's training set), with the native solver's score for
-every column. The scorecard grades `impossible` on every 3rd of them (about
-0.3 s each, most of it spent on the positions whose proof runs into the
-budget) and every other tier on all of them; the README's held-out table is
-generated from that run. One row alone:
+every column. The scorecard grades `impossible` on every 3rd of them and
+every other tier on all of them; the README's held-out table is generated
+from that run, including how many of `impossible`'s proofs ran into the
+budget and its slowest move on the compiled core (the README's held-out
+section). The pure-Python search, measured before the core existed, ran
+into the budget often, which made that sample about 0.3 s per position.
+One row alone:
 
 ```bash
 python -m pefforza.agent.evaluate --oracle --oracle-set heldout --oracle-stride 3 --difficulty impossible

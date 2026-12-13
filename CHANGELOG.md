@@ -8,6 +8,12 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Fixed
+
+- `docs/search_engine.md` no longer describes `impossible`'s held-out proofs
+  as often running into the budget: that was the pure-Python search; the
+  README's held-out section gives the compiled core's figures.
+
 ### Changed
 
 - Releases are published as GitHub releases only, with the sdist and the
