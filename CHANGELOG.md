@@ -8,6 +8,14 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Fixed
+
+- The CI and release checks for the version's CHANGELOG section match the
+  heading exactly (`scripts/changelog_section.py`): the version is no longer
+  a regular expression (`## [0x6x0] - 2` passed for 0.6.0), the date must be
+  a real `YYYY-MM-DD` date, and an empty section fails instead of
+  publishing empty release notes.
+
 ### Changed
 
 - Releases are published as GitHub releases only, with the sdist and the

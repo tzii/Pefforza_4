@@ -177,10 +177,7 @@ jobs:
       - name: Version has a dated changelog section
         run: |
           version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
-          if ! grep -q "^## \[$version\] - [0-9]" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no dated '## [$version] - YYYY-MM-DD' section"
-            exit 1
-          fi
+          python scripts/changelog_section.py "$version"
           ls dist/pefforza-$version.tar.gz dist/pefforza-$version-*.whl
 
       - name: Install wheel into a clean venv
