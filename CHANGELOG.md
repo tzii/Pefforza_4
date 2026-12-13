@@ -8,6 +8,16 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Fixed
+
+- `impossible` no longer reports a timed-out move as proven. When the
+  budget ran out after one root move was proven a draw but before the
+  others were solved, the solver returned that draw as `proven_draw`, so
+  the scorecard counted it as a proof even where another move won (for
+  example the held-out position `1444463654455355512` under a 1 ms
+  budget). It still plays the draw, now as `timeout_draw`; it is logged
+  and counted as an unfinished proof.
+
 ### Changed
 
 - Releases are published as GitHub releases only, with the sdist and the
