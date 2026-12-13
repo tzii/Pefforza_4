@@ -3,14 +3,23 @@
 All notable changes to Pefforza are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). Releases are tagged `vX.Y.Z`;
-pushing a tag publishes to PyPI (see [Releasing](CONTRIBUTING.md#releasing)).
+pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
+(see [Releasing](CONTRIBUTING.md#releasing)).
 
 ## [Unreleased]
 
+### Changed
+
+- Releases are published as GitHub releases only, with the sdist and the
+  prebuilt wheels attached; publishing to PyPI is off (the release
+  workflow's `publish` job runs only when the repository variable
+  `PYPI_PUBLISH` is `true`).
+
 ## [0.6.0] - 2026-12-12
 
-First published release (PyPI and GitHub). Versions 0.2.0-0.5.0 below were
-development milestones on `main`: they were never tagged or published.
+First published release, on GitHub (not on PyPI). Versions 0.2.0-0.5.0
+below were development milestones on `main`: they were never tagged or
+published.
 
 Measured strength of this release, from `benchmarks/scorecard.json`
 (`python -m pefforza.scorecard --profile full` on the CI runner, an Intel
@@ -106,9 +115,10 @@ and gets none wrong. Vision is tested on rendered scenes only.
 - Offline data tooling in `scripts/`: `build_opening_book.py`,
   `build_oracle_set.py`, `build_teacher_set.py` (Pascal Pons' solver).
 - Windows and macOS CI legs, a coverage ratchet (`fail_under`), headless
-  end-to-end tests of the CLI, GUI and physical game loops, and a PyPI
-  release workflow; every pull request runs the release's metadata checks
-  and builds its wheels.
+  end-to-end tests of the CLI, GUI and physical game loops, and a release
+  workflow that builds and checks the sdist and wheels for every version
+  tag; every pull request runs the release's metadata checks and builds its
+  wheels.
 - Package metadata: SPDX license expression
   (`AGPL-3.0-or-later AND CC-BY-4.0`, because the wheel includes Tromp's
   CC BY 4.0 database), the license files in the wheel, and project URLs

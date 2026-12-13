@@ -12,10 +12,12 @@ a move end to end, and extend the system.
 ### Prerequisites
 
 * Python 3.10, 3.11, 3.12 or 3.13.
-* A C compiler is optional. Installing a released version needs none: the
-  release publishes prebuilt wheels with the compiled solver for CPython
-  3.10-3.13 on Linux (x86_64, aarch64), Windows (x64) and macOS (arm64,
-  x86_64), and PyTorch and OpenCV ship as wheels too. An editable or source
+* A C compiler is optional. Installing a released version needs none:
+  every [GitHub release](https://github.com/tzii/Pefforza_4/releases)
+  carries prebuilt wheels with the compiled solver for CPython 3.10-3.13 on
+  Linux (x86_64, aarch64), Windows (x64) and macOS (arm64, x86_64) -
+  `pip install` the file for your Python and OS - and PyTorch and OpenCV
+  ship as wheels too. Releases are not on PyPI. An editable or source
   install builds the solver's C extension (`pefforza/_csolver.c`) when a
   compiler is available (Visual Studio Build Tools on Windows, the Xcode
   command-line tools on macOS, gcc or clang on Linux); without one it still
