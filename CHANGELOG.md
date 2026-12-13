@@ -8,6 +8,21 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Added
+
+- `pefforza.agent.evaluate --opponent` takes the `hard`, `impossible` and
+  `neural` tiers, so any two tiers can play head to head (for example
+  `--difficulty neural --opponent hard --games 2`, two draws).
+
+### Fixed
+
+- Evaluation and the scorecard no longer grade the heuristic under the name
+  `neural` when its checkpoint is missing or broken: `build_opponent(...,
+  strict=True)` raises `ModelUnavailableError`, `evaluate` exits with 2 and
+  the scorecard run fails. Gameplay still falls back to the heuristic.
+- Oracle grading treats an out-of-range column as an illegal move; before,
+  an agent answering `-1` was graded on column 7.
+
 ### Changed
 
 - Releases are published as GitHub releases only, with the sdist and the
