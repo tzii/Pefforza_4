@@ -8,6 +8,19 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Fixed
+
+- Physical play, `--watch`: after a finished game was cleared, an AI playing
+  red never recommended its opening move (the empty board was only
+  "resynced", and the debouncer never analyzes the same reading twice). The
+  reading that starts a new game is now analyzed like any other.
+- Physical play: a full board is a draw. Before, a drawn board told a
+  yellow AI to wait, and clearing it was rejected as a vanished token, so
+  no new game could start.
+- GUI watchdog: an AI move that wins, or that blocks either half of a
+  double threat, is no longer logged as an ignored threat; only the first
+  winning column found used to count.
+
 ### Changed
 
 - Releases are published as GitHub releases only, with the sdist and the
