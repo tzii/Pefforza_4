@@ -16,8 +16,8 @@ before a detected grid can drive an AI recommendation it must be
   a single legal drop or one full legal round (two alternating drops, e.g.
   when the board is analyzed once per round instead of once per move), and
   never removes or recolors a token;
-* terminal-aware - once a win is accepted, no further moves are accepted
-  (clearing the board starts a new game instead).
+* terminal-aware - once a win or a full board (a draw) is accepted, no
+  further moves are accepted (clearing the board starts a new game instead).
 
 The controller combines the validator with :func:`pefforza.rules.player_to_move`
 so the AI is only consulted on its own turn.
@@ -114,7 +114,9 @@ class BoardStateValidator:
                 return transition
 
         self._last_accepted = grid.copy()
-        self._last_was_terminal = check_winner(grid) != 0
+        # A win or a full board (a draw) ends the game; clearing it then
+        # starts a new one.
+        self._last_was_terminal = check_winner(grid) != 0 or bool(grid.all())
         return Validation(True)
 
     # ------------------------------------------------------------- internals

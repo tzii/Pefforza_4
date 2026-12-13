@@ -56,7 +56,7 @@ from pefforza.vision.validation import BoardStateValidator
 logger = logging.getLogger(__name__)
 
 Grid = Board
-AnalysisKind = Literal["rejected", "resynced", "game_over", "wait", "full", "move"]
+AnalysisKind = Literal["rejected", "resynced", "game_over", "wait", "move"]
 
 DEFAULT_STABLE_FRAMES = 8
 
@@ -108,28 +108,34 @@ class PhysicalAssistant:
             # A misread (hand occlusion, mid-drop token, glare) must never
             # reach the AI as a real position.
             return Analysis("rejected", f"Board rejected: {check.reason}.")
-        if check.reason is not None:
-            # Informational accept, e.g. a new game after the board was cleared.
-            return Analysis("resynced", f"Board accepted: {check.reason}.")
+        # Informational accept, e.g. a new game after the board was cleared.
+        # The position is still analyzed: in watch mode the same reading is
+        # not analyzed twice, so an AI that opens the new game must get its
+        # move from this reading.
+        resync = None if check.reason is None else f"Board accepted: {check.reason}."
 
         winner = check_winner(grid)
         if winner != 0:
             name = "RED" if winner == 1 else "YELLOW"
             return Analysis("game_over", f"{name} WINS!", winner=winner)
+        if not available_columns(grid):
+            # Before the turn check: on a full board nobody is to move.
+            return Analysis("game_over", "DRAW - the board is full.")
 
         # The validator already proved the counts are turn-compatible.
         if player_to_move(grid) != self.ai_token:
+            if resync is not None:
+                return Analysis("resynced", resync)
             return Analysis("wait", "Opponent's turn - waiting for their move.")
 
         # Agents always see themselves as player 1.
         agent_view = grid.copy() if self.ai_is_red else swap_perspective(grid)
         valid = available_columns(agent_view)
-        if not valid:
-            return Analysis("full", "Board is full.")
         col = int(self.agent(agent_view, 1, valid))
         if col not in valid:
             col = valid[0]
-        return Analysis("move", "AI move ready.", display_col=col)
+        ready = "AI move ready." if resync is None else f"{resync} AI move ready."
+        return Analysis("move", ready, display_col=col)
 
 
 class StableGridFilter:
