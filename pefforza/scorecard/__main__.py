@@ -16,7 +16,7 @@ import logging
 import sys
 from pathlib import Path
 
-from pefforza.scorecard.compare import compare, regressions, to_markdown
+from pefforza.scorecard.compare import compare, failing_checks, regressions, to_markdown
 from pefforza.scorecard.render import RenderError, render_file
 from pefforza.scorecard.run import PROFILES, run_scorecard
 
@@ -47,7 +47,10 @@ def _compare(argv: list[str]) -> int:
     args = p.parse_args(argv)
     if not args.before.exists():
         print(f"## Scorecard\n\nNo baseline at `{args.before}`: nothing to compare yet.")
-        return 0
+        failing = failing_checks(_load(args.after))
+        for name in failing:
+            print(f"- **check fails**: `{name}`")
+        return 1 if failing else 0
     base, head = _load(args.before), _load(args.after)
     rows = compare(base, head)
     print(to_markdown(base, head, rows))

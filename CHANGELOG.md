@@ -8,6 +8,18 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Fixed
+
+- The scorecard compare fails on a failing check even when the baseline
+  lacks it or used another profile, and `compare` without a baseline fails
+  on failing checks too. Before, a check added together with a bug was only
+  reported as "new" and the pull request stayed green.
+- A single lost value on the oracle's game lines now fails CI on any
+  machine: the new check `oracle.line.impossible.every_move_preserving`
+  enforces the 100% rule. The rate alone was not judged across machines,
+  or within its 95% interval, once any move depended on the clock, so a
+  545/546 run could pass.
+
 ### Changed
 
 - Releases are published as GitHub releases only, with the sdist and the

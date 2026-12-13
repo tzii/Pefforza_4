@@ -2,7 +2,8 @@
 
 Rules, per metric kind:
 
-* ``check`` - must be true in the new scorecard.
+* ``check`` - must be true in the new scorecard, always: also when the
+  baseline lacks it (a new check) or was measured with another profile.
 * ``rate`` - if both runs are deterministic (no move depended on the clock)
   the count of successes may not drop. Otherwise the runs are only judged on
   the same machine, and a drop below the baseline's 95% lower bound fails.
@@ -146,6 +147,10 @@ def compare(base: dict[str, Any], head: dict[str, Any]) -> list[Row]:
     head_metrics: dict[str, Metric] = head.get("metrics", {})
     for name, head_metric in head_metrics.items():
         base_metric = base_metrics.get(name)
+        if is_failing_check(head_metric):
+            # A failing check needs no baseline: it is wrong on its own.
+            rows.append(Row(name, base_metric, head_metric, REGRESSION, "check fails"))
+            continue
         if base_metric is None:
             rows.append(Row(name, None, head_metric, NEW))
             continue
@@ -164,6 +169,15 @@ def compare(base: dict[str, Any], head: dict[str, Any]) -> list[Row]:
         else:
             rows.append(Row(name, base_metric, None, RETIRED, reason))
     return rows
+
+
+def is_failing_check(metric: Metric) -> bool:
+    return metric.get("kind") == "check" and not metric.get("value")
+
+
+def failing_checks(card: dict[str, Any]) -> list[str]:
+    """Names of the checks that fail in ``card``, judged without a baseline."""
+    return [name for name, m in card.get("metrics", {}).items() if is_failing_check(m)]
 
 
 def regressions(rows: list[Row]) -> list[Row]:
