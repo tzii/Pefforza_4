@@ -232,7 +232,9 @@ def _perft_metrics(max_ply: int) -> dict[str, dict[str, object]]:
 def _agent(tier: str, profile: Profile) -> Agent:
     if tier == "impossible":
         return instrumented_impossible(profile.impossible_budget)
-    return build_opponent(tier, seed=0)
+    # Strict: a missing or broken checkpoint fails the run rather than
+    # grading the heuristic under the name `neural`.
+    return build_opponent(tier, seed=0, strict=True)
 
 
 def _graded_metrics(
