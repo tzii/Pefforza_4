@@ -143,7 +143,10 @@ def on_book_line(position: BitPosition, book: OpeningBook) -> bool:
     """Whether ``position`` lies on the book's lines, with either side to move.
 
     True when the position itself is a book entry, or when it is reached by
-    playing a book move from a book entry (the opponent is then to move).
+    playing a book move from a book entry (the opponent is then to move),
+    up to mirroring. The child is compared by canonical key: a symmetric
+    entry stores one move, yet its mirror image reaches the same position
+    mirrored, which is just as much on the book's line.
     """
     if book.lookup(position) is not None:
         return True
@@ -162,7 +165,7 @@ def on_book_line(position: BitPosition, book: OpeningBook) -> bool:
             to_move=3 - position.to_move,
         )
         entry = book.lookup(parent)
-        if entry is not None and entry.move == col:
+        if entry is not None and parent.played(entry.move).canonical_key == position.canonical_key:
             return True
     return False
 
