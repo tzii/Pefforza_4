@@ -53,6 +53,11 @@ The public `impossible` tier is now backed by the exact solver through
 `PerfectSolver.solve_root`, an *anytime* root search: root moves are
 weak-solved in deterministic order (most winning spots first, center-first
 on ties, transposition hint first) under one real time budget (~3s).
+The budget bounds the whole move, not only the search: `ExactAgent` sets one
+deadline when it is called and hands the solver what is left of the budget
+minus `DEADLINE_MARGIN` (50 ms, at most a quarter of the budget), which
+covers the board conversion, the book lookup, the fallback choice, the
+compiled search checking its clock every 1024 nodes, and scheduler stalls.
 Whenever a proof fits the budget the move is game-theoretically optimal.
 On timeout the fallback is the first *not yet refuted* root move - a move
 already proven losing is never returned while an unresolved one exists -

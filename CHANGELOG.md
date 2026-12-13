@@ -10,6 +10,14 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ### Changed
 
+- `impossible` keeps every move within its time budget: the proof search
+  stops 50 ms before the budget ends (`DEADLINE_MARGIN`, at most a quarter
+  of the budget), so the board conversion, the book lookup and the fallback
+  choice fit inside it too. Before, the search alone had the full 3 s, and
+  the slowest of the 183 random oracle moves took 3.0009 s on the CI runner
+  (`oracle.random.impossible.latency_max` in `benchmarks/scorecard.json`).
+  The scorecard compare now fails any move over the budget; it used to
+  allow 10% more.
 - Releases are published as GitHub releases only, with the sdist and the
   prebuilt wheels attached; publishing to PyPI is off (the release
   workflow's `publish` job runs only when the repository variable
