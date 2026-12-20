@@ -10,6 +10,7 @@ from pefforza.agent.difficulty import (
     DEFAULT_DIFFICULTY,
     DIFFICULTIES,
     DIFFICULTY_NAMES,
+    ModelUnavailableError,
     build_opponent,
     describe_difficulties,
 )
@@ -43,6 +44,29 @@ def test_neural_falls_back_to_heuristic_when_model_missing(tmp_path: Path):
     # Falls back gracefully; must still return a legal move.
     col = agent(empty_board(), 1, list(range(COLS)))
     assert 0 <= col < COLS
+
+
+def test_strict_neural_refuses_a_missing_model(tmp_path: Path):
+    """Evaluation and the scorecard ask for ``strict``: no heuristic stand-in."""
+    with pytest.raises(ModelUnavailableError, match="Model not found"):
+        build_opponent("neural", seed=0, model_path=tmp_path / "no-such-model.zip", strict=True)
+    broken = tmp_path / "broken.zip"
+    broken.write_bytes(b"not a zip")
+    with pytest.raises(ModelUnavailableError, match="Failed to load"):
+        build_opponent("neural", seed=0, model_path=broken, strict=True)
+    # Strict changes nothing for the other tiers.
+    assert build_opponent("medium", seed=0, strict=True)(
+        empty_board(), 1, list(range(COLS))
+    ) in range(COLS)
+
+
+def test_scorecard_never_grades_a_stand_in_for_neural(tmp_path: Path, monkeypatch):
+    import pefforza.agent.difficulty as difficulty_module
+    from pefforza.scorecard.run import PROFILES, _agent
+
+    monkeypatch.setattr(difficulty_module, "DEFAULT_MODEL_PATH", tmp_path / "missing.zip")
+    with pytest.raises(ModelUnavailableError):
+        _agent("neural", PROFILES["smoke"])
 
 
 def test_unknown_difficulty_raises():

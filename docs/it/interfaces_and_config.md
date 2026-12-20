@@ -20,7 +20,7 @@ sono nel `PATH`; gli script nella root funzionano da un checkout dei sorgenti.
 | `python main.py` | Assistente AR continuo (= `pefforza-physical --watch --voice --ai-color yellow`) | qualsiasi argomento di `pefforza-physical`, es. `--no-voice` | [main.py](../../main.py) |
 | `python -m pefforza.vision.diagnose` | Diagnostica visiva live | `--camera`, `--flip` | [diagnose.py](../../pefforza/vision/diagnose.py) |
 | `python -m pefforza.scorecard` | Tutte le affermazioni misurate in un unico `scorecard.json`; `compare PRIMA DOPO` fallisce sulle regressioni; `render README.md` rigenera la tabella di forza | `--profile` (full, smoke), `--out`; `compare`, `render --scorecard --check` | [scorecard/](../../pefforza/scorecard/) |
-| `python -m pefforza.agent.evaluate` | Partite, confronto tra livelli, oracolo | `--difficulty`, `--model`, `--opponent` (random, heuristic, minimax, self, model), `--games`, `--oracle`, `--oracle-set` (oracle, heldout), `--oracle-source` (all, line, random), `--oracle-stride` | [evaluate.py](../../pefforza/agent/evaluate.py) |
+| `python -m pefforza.agent.evaluate` | Partite, confronto tra livelli, oracolo | `--difficulty`, `--model`, `--opponent` (random, heuristic, minimax, self, model, hard, impossible, neural), `--games`, `--oracle`, `--oracle-set` (oracle, heldout), `--oracle-source` (all, line, random), `--oracle-stride` | [evaluate.py](../../pefforza/agent/evaluate.py) |
 | `python -m pefforza.agent.train` | Distillazione dal solver o training PPO | `--teacher`, `--epochs`, `--out`; PPO: `--timesteps`, `--iterations`, `--opponent` (random, heuristic, hard), `--init` | [train.py](../../pefforza/agent/train.py) |
 | `python scripts/build_opening_book.py` | Rigenera l'opening book (solver nativo) | `--solver`, `--max-ply` | [script](../../scripts/build_opening_book.py) |
 | `python scripts/build_oracle_set.py` | Rigenera l'insieme dell'oracolo | `--solver`, `--seed` | [script](../../scripts/build_oracle_set.py) |
@@ -48,7 +48,8 @@ sono nel `PATH`; gli script nella root funzionano da un checkout dei sorgenti.
 | `SDL_VIDEODRIVER` | Variabile d'ambiente | default di piattaforma | `dummy` esegue Pygame senza finestra (usato dai test). |
 | `ROWS`, `COLS`, `WIN_LENGTH` | [constants.py](../../pefforza/constants.py) | `6`, `7`, `4` | Geometria del tabellone; solo da codice. |
 | `DEFAULT_MODEL_PATH` | [constants.py](../../pefforza/constants.py) | `pefforza/agent/models/notebook_model.zip` | Checkpoint neurale incluso. |
-| `IMPOSSIBLE_TIME_BUDGET` | [difficulty.py](../../pefforza/agent/difficulty.py) | `3.0` s | Budget del solver oltre l'opening book. |
+| `IMPOSSIBLE_TIME_BUDGET` | [difficulty.py](../../pefforza/agent/difficulty.py) | `3.0` s | Tempo massimo di una mossa di `impossible` oltre l'opening book, misurato sull'intera mossa. |
+| `DEADLINE_MARGIN` | [difficulty.py](../../pefforza/agent/difficulty.py) | `0.05` s | Quanto prima della fine del budget si ferma la ricerca della dimostrazione (al massimo un quarto del budget), così l'intera mossa vi rientra. |
 | `HARD_BITBOARD_DEPTH` | [difficulty.py](../../pefforza/agent/difficulty.py) | `8` | Profondità di ricerca del livello `hard`. |
 | `DEFAULT_BOOK_PATH` | [search/book.py](../../pefforza/agent/search/book.py) | `pefforza/agent/data/opening_book.xz` | Book mancante o corrotto: warning e ripiego sulla ricerca. |
 | `ColorProfile` | [board_detector.py](../../pefforza/vision/board_detector.py) | bande HSV per luce da interni | Soglie per detector; adattate durante il gioco. |

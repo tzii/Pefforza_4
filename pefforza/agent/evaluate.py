@@ -206,7 +206,18 @@ def evaluate(
 
 
 # -------------------------------------------------------------------- CLI
-OPPONENT_CHOICES = ("random", "heuristic", "minimax", "self", "model")
+# The last three are difficulty tiers (``neural``: the bundled checkpoint), so
+# tiers can be compared head to head.
+OPPONENT_CHOICES = (
+    "random",
+    "heuristic",
+    "minimax",
+    "self",
+    "model",
+    "hard",
+    "impossible",
+    "neural",
+)
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -229,7 +240,8 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         choices=OPPONENT_CHOICES,
         default="heuristic",
         help="Baseline to play against. 'self' = the evaluated agent itself, "
-        "'model' = a second checkpoint via --opponent-model.",
+        "'model' = a second checkpoint via --opponent-model; 'hard', 'impossible' "
+        "and 'neural' (the bundled checkpoint) are difficulty tiers.",
     )
     p.add_argument(
         "--opponent-model", type=Path, default=None, help="Required when --opponent=model."
@@ -286,6 +298,14 @@ def _build_opponent(args: argparse.Namespace, primary: Agent) -> Agent | None:
         return minimax_agent(depth=args.minimax_depth, seed=args.seed)
     if args.opponent == "self":
         return primary
+    if args.opponent in ("hard", "impossible", "neural"):
+        from pefforza.agent.difficulty import ModelUnavailableError, build_opponent
+
+        try:
+            return build_opponent(args.opponent, seed=args.seed, strict=True)
+        except ModelUnavailableError as exc:
+            logger.error("Cannot build the %s opponent: %s.", args.opponent, exc)
+            return None
     if args.opponent == "model":
         if args.opponent_model is None or not args.opponent_model.exists():
             logger.error("--opponent=model requires --opponent-model pointing to a real file.")
@@ -298,14 +318,25 @@ def _build_opponent(args: argparse.Namespace, primary: Agent) -> Agent | None:
 
 def _build_agent(args: argparse.Namespace) -> tuple[Agent, str] | None:
     if args.difficulty is not None:
-        from pefforza.agent.difficulty import DIFFICULTY_NAMES, build_opponent
+        from pefforza.agent.difficulty import (
+            DIFFICULTY_NAMES,
+            ModelUnavailableError,
+            build_opponent,
+        )
 
         if args.difficulty not in DIFFICULTY_NAMES:
             logger.error(
                 "Unknown difficulty %r. Choose from %s.", args.difficulty, DIFFICULTY_NAMES
             )
             return None
-        agent = build_opponent(args.difficulty, seed=args.seed, model_path=args.model)
+        try:
+            # Strict: results labelled `neural` must come from the network.
+            agent = build_opponent(
+                args.difficulty, seed=args.seed, model_path=args.model, strict=True
+            )
+        except ModelUnavailableError as exc:
+            logger.error("Cannot evaluate %s: %s.", args.difficulty, exc)
+            return None
         return agent, args.difficulty
 
     if not args.model.exists():

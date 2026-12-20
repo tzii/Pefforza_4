@@ -93,7 +93,10 @@ def test_cleared_board_after_game_over_resyncs_and_reset_forgets_history():
     red_wins = _grid((0, 1), (0, 2), (1, 1), (1, 2), (2, 1), (2, 2), (3, 1))
     assistant = PhysicalAssistant(RecordingAgent(3), ai_is_red=True)
     assistant.analyze(red_wins)
-    assert assistant.analyze(_grid()).kind == "resynced"
+    # The AI (red) opens the new game: the resync reading gets its move.
+    opening = assistant.analyze(_grid())
+    assert (opening.kind, opening.display_col) == ("move", 3)
+    assert "new game" in opening.message
 
     assistant.analyze(_grid((3, 1), (3, 2)))
     # A board that does not follow from the tracked history is rejected...
@@ -102,6 +105,50 @@ def test_cleared_board_after_game_over_resyncs_and_reset_forgets_history():
     # ...until tracking is reset.
     assistant.reset()
     assert assistant.analyze(jumped).kind == "move"
+
+
+def test_cleared_board_with_ai_yellow_reports_the_resync():
+    red_wins = _grid((0, 1), (0, 2), (1, 1), (1, 2), (2, 1), (2, 2), (3, 1))
+    assistant = PhysicalAssistant(RecordingAgent(3), ai_is_red=False)
+    assistant.analyze(red_wins)
+    result = assistant.analyze(_grid())
+    assert result.kind == "resynced" and "new game" in result.message
+
+
+@pytest.mark.parametrize("ai_is_red", [True, False])
+def test_watch_mode_recommends_the_opening_after_a_finished_game(ai_is_red: bool):
+    """Review finding: in watch mode the empty board after a game was only
+    "resynced", and the filter never emits the same reading twice, so an AI
+    playing red never recommended its first move of the new game."""
+    red_wins = _grid((0, 1), (0, 2), (1, 1), (1, 2), (2, 1), (2, 2), (3, 1))
+    assistant = PhysicalAssistant(RecordingAgent(3), ai_is_red=ai_is_red)
+    stable = StableGridFilter(frames=1)
+    kinds = []
+    for reading in (red_wins, _grid(), _grid(), _grid((3, 1))):
+        settled = stable.update(reading)
+        if settled is not None:
+            kinds.append(assistant.analyze(settled).kind)
+    if ai_is_red:
+        assert kinds == ["game_over", "move", "wait"]
+    else:
+        assert kinds == ["game_over", "resynced", "move"]
+
+
+# A legal 42-move game with no connect four (found by seeded random play).
+FULL_DRAW = "441365675334466335442232661515577771217122"
+
+
+@pytest.mark.parametrize("ai_is_red", [True, False])
+def test_a_full_board_is_a_draw_for_either_color(ai_is_red: bool):
+    """Review finding: a drawn board told yellow to wait and red "full", and
+    clearing it afterwards was rejected."""
+    draw = _grid(*((int(c) - 1, 1 if i % 2 == 0 else 2) for i, c in enumerate(FULL_DRAW)))
+    assert draw.all()
+    assistant = PhysicalAssistant(RecordingAgent(3), ai_is_red=ai_is_red)
+    result = assistant.analyze(draw)
+    assert (result.kind, result.winner) == ("game_over", 0)
+    assert result.message == "DRAW - the board is full."
+    assert assistant.analyze(_grid()).kind == ("move" if ai_is_red else "resynced")
 
 
 def test_stable_filter_emits_once_per_settled_reading():

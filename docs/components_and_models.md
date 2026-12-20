@@ -84,15 +84,18 @@ game.
 * **Responsibility**: accept only physically and temporally plausible
   readings - gravity, red-first counts, a consistent outcome, and a legal
   transition (one drop or one full round) from the last accepted state; a
-  cleared board after a finished game starts a new game.
+  cleared board after a finished game (a win or a full board) starts a new
+  game.
 
 ### `PhysicalAssistant` and `StableGridFilter`
 
 * **File**: [pefforza/cli/play_physical.py](../pefforza/cli/play_physical.py)
 * **Responsibility**: the camera-free decision path of the AR assistant
-  (validate, detect game over, wait for the opponent, ask the agent) and
-  the `--watch` debouncer that emits a reading only after it has been
-  identical for N frames.
+  (validate, detect game over - a win or a full board - wait for the
+  opponent, ask the agent; the reading that starts a new game is analyzed
+  too, so an AI that opens gets its move at once) and the `--watch`
+  debouncer that emits a reading only after it has been identical for N
+  frames.
 
 ### Search engines
 
@@ -168,7 +171,9 @@ of the mover's stones left in hand, `s < 0` loss, `None` full column);
 
 `RootResult(move, outcome, proven, nodes, elapsed)` reports the exact
 solver's choice and whether it carries a proof (`win_now`, `proven_win`,
-`proven_draw`, `all_lost`) or is the timeout `fallback`.
+`proven_draw`, `all_lost`) or the budget expired first: `timeout_draw` (a
+move proven to draw at least, while another might still win) or
+`fallback`.
 `SearchResult(column, score, depth, nodes, elapsed)` profiles the matrix
 baseline search.
 
