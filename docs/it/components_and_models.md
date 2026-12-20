@@ -173,7 +173,9 @@ sconfitta, `None` colonna piena); `source` è `line` o `random`.
 
 `RootResult(move, outcome, proven, nodes, elapsed)` descrive la scelta del
 solver esatto e se è dimostrata (`win_now`, `proven_win`, `proven_draw`,
-`all_lost`) o è il `fallback` allo scadere del tempo.
+`all_lost`) o se il tempo è scaduto prima: `timeout_draw` (una mossa
+dimostrata almeno patta, mentre un'altra potrebbe ancora vincere) o
+`fallback`.
 `SearchResult(column, score, depth, nodes, elapsed)` profila la ricerca
 della baseline a matrice.
 

@@ -8,6 +8,12 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Added
+
+- `pefforza.agent.evaluate --opponent` takes the `hard`, `impossible` and
+  `neural` tiers, so any two tiers can play head to head (for example
+  `--difficulty neural --opponent hard --games 2`, two draws).
+
 ### Fixed
 
 - Physical play, `--watch`: after a finished game was cleared, an AI playing
@@ -20,9 +26,44 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 - GUI watchdog: an AI move that wins, or that blocks either half of a
   double threat, is no longer logged as an ignored threat; only the first
   winning column found used to count.
+- Evaluation and the scorecard no longer grade the heuristic under the name
+  `neural` when its checkpoint is missing or broken: `build_opponent(...,
+  strict=True)` raises `ModelUnavailableError`, `evaluate` exits with 2 and
+  the scorecard run fails. Gameplay still falls back to the heuristic.
+- Oracle grading treats an out-of-range column as an illegal move; before,
+  an agent answering `-1` was graded on column 7.
+- The held-out leakage check (`heldout.disjoint`) and the held-out builder
+  now see the mirror image of a book child: a symmetric book entry stores
+  one off-center move, so the mirrored child (for example `544434433555`)
+  was not counted as on the book's line. The bundled 3,000 positions were
+  already clean under the corrected check.
+- The scorecard compare fails on a failing check even when the baseline
+  lacks it or used another profile, and `compare` without a baseline fails
+  on failing checks too. Before, a check added together with a bug was only
+  reported as "new" and the pull request stayed green.
+- A single lost value on the oracle's game lines now fails CI on any
+  machine: the new check `oracle.line.impossible.every_move_preserving`
+  enforces the 100% rule. The rate alone was not judged across machines,
+  or within its 95% interval, once any move depended on the clock, so a
+  545/546 run could pass.
+- `impossible` no longer reports a timed-out move as proven. When the
+  budget ran out after one root move was proven a draw but before the
+  others were solved, the solver returned that draw as `proven_draw`, so
+  the scorecard counted it as a proof even where another move won (for
+  example the held-out position `1444463654455355512` under a 1 ms
+  budget). It still plays the draw, now as `timeout_draw`; it is logged
+  and counted as an unfinished proof.
 
 ### Changed
 
+- `impossible` keeps every move within its time budget: the proof search
+  stops 50 ms before the budget ends (`DEADLINE_MARGIN`, at most a quarter
+  of the budget), so the board conversion, the book lookup and the fallback
+  choice fit inside it too. Before, the search alone had the full 3 s, and
+  the slowest of the 183 random oracle moves took 3.0009 s on the CI runner
+  (`oracle.random.impossible.latency_max` in `benchmarks/scorecard.json`).
+  The scorecard compare now fails any move over the budget; it used to
+  allow 10% more.
 - Releases are published as GitHub releases only, with the sdist and the
   prebuilt wheels attached; publishing to PyPI is off (the release
   workflow's `publish` job runs only when the repository variable

@@ -2,15 +2,16 @@
 
 Rules, per metric kind:
 
-* ``check`` - must be true in the new scorecard.
+* ``check`` - must be true in the new scorecard, always: also when the
+  baseline lacks it (a new check) or was measured with another profile.
 * ``rate`` - if both runs are deterministic (no move depended on the clock)
   the count of successes may not drop. Otherwise the runs are only judged on
   the same machine, and a drop below the baseline's 95% lower bound fails.
   A different sample size means the dataset changed: shown, not judged.
 * ``count`` (lower is better) - deterministic counts may not grow; clock-
   dependent ones are judged on the same machine with a noise allowance.
-* ``seconds`` - a timing with a ``limit`` (the maximum move time, limited
-  by the move budget) fails above 110% of it, on any machine. A timing with
+* ``seconds`` - a timing with a ``limit`` (the maximum move time, bounded
+  by the move budget) fails above it, on any machine. A timing with
   a 95% interval (latency percentiles) is judged on the same machine only
   and fails above the baseline's upper bound. Other timings are not judged:
   two CI runs of the same code on the same CPU model differ by over 25% at
@@ -113,16 +114,13 @@ def _judge(base: Metric, head: Metric, same_machine: bool) -> tuple[str, str]:
     return NOT_JUDGED, f"unknown kind {kind!r}"
 
 
-# The maximum move time may exceed the budget by this factor: the search
-# notices the deadline between nodes, never exactly on it.
-LIMIT_SLACK = 1.10
-
-
 def _judge_seconds(base: Metric, head: Metric, same_machine: bool) -> tuple[str, str]:
     h = head["value"]
     limit = head.get("limit")
     if limit is not None:
-        if h > LIMIT_SLACK * limit:
+        # No allowance: the agent stops its search a margin before the budget
+        # (pefforza.agent.difficulty.DEADLINE_MARGIN), so the whole move fits.
+        if h > limit:
             return REGRESSION, f"above the {limit:g} s budget"
         return OK, f"within the {limit:g} s budget"
     if not same_machine:
@@ -146,6 +144,10 @@ def compare(base: dict[str, Any], head: dict[str, Any]) -> list[Row]:
     head_metrics: dict[str, Metric] = head.get("metrics", {})
     for name, head_metric in head_metrics.items():
         base_metric = base_metrics.get(name)
+        if is_failing_check(head_metric):
+            # A failing check needs no baseline: it is wrong on its own.
+            rows.append(Row(name, base_metric, head_metric, REGRESSION, "check fails"))
+            continue
         if base_metric is None:
             rows.append(Row(name, None, head_metric, NEW))
             continue
@@ -164,6 +166,15 @@ def compare(base: dict[str, Any], head: dict[str, Any]) -> list[Row]:
         else:
             rows.append(Row(name, base_metric, None, RETIRED, reason))
     return rows
+
+
+def is_failing_check(metric: Metric) -> bool:
+    return metric.get("kind") == "check" and not metric.get("value")
+
+
+def failing_checks(card: dict[str, Any]) -> list[str]:
+    """Names of the checks that fail in ``card``, judged without a baseline."""
+    return [name for name, m in card.get("metrics", {}).items() if is_failing_check(m)]
 
 
 def regressions(rows: list[Row]) -> list[Row]:
