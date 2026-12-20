@@ -65,6 +65,7 @@ PURE_PYTHON_ENV = "PEFFORZA_PURE_PYTHON"
 # Search statuses returned by _csolver.Solver.negamax (pinned by the tests).
 _STATUS_NODE_LIMIT = 1
 _STATUS_TIMEOUT = 2
+_MOVE_RANK = {col: rank for rank, col in enumerate(MOVE_ORDER)}
 
 
 def c_solver_available() -> bool:
@@ -355,7 +356,13 @@ class PerfectSolver:
         best = max(scores.values())
         return next(col for col in MOVE_ORDER if scores.get(col) == best)
 
-    def solve_root(self, position: BitPosition, *, time_budget: float = 3.0) -> RootResult:
+    def solve_root(
+        self,
+        position: BitPosition,
+        *,
+        time_budget: float = 3.0,
+        strong: bool = False,
+    ) -> RootResult:
         """Anytime exact move choice for interactive play.
 
         Root moves are weak-solved in deterministic order (most winning spots
@@ -369,6 +376,12 @@ class PerfectSolver:
         unresolved one exists - and the fallback is still tactically safe: it
         never gifts an immediate win. Optimal whenever provable, interactive
         always.
+
+        When ``strong=True`` and Phase 1 proves a win (or that every safe move
+        loses), any remaining time in ``time_budget`` is used to refine the
+        choice to the exact fastest win (or slowest loss), breaking ties
+        center-first. If the budget expires during refinement, the best proven
+        move found so far is returned with ``proven=True``.
         """
         if time_budget <= 0:
             raise ValueError("time_budget must be > 0")
@@ -381,7 +394,8 @@ class PerfectSolver:
 
         safe = position.non_losing_moves_mask()
         if safe == 0:
-            # Every move loses; still play one, in deterministic order.
+            # Every move loses immediately on the opponent's next turn (same
+            # distance for all legal moves); pick in deterministic order.
             legal = [col for col in MOVE_ORDER if position.can_play(col)]
             move = legal[0] if legal else -1
             return RootResult(move, "all_lost", True, 0, time.perf_counter() - start)
@@ -391,6 +405,7 @@ class PerfectSolver:
         proven_draws: set[int] = set()
         proven_losing: set[int] = set()
         unresolved = list(ordered)
+        proven_win: int | None = None
         timed_out = False
         self._deadline = start + time_budget
         allowance = ROOT_NODE_ALLOWANCE
@@ -402,7 +417,7 @@ class PerfectSolver:
             # could starve behind them. Aborted searches store nothing in
             # the table, and finished subtrees are reused from it, so the
             # repeated work is bounded by the geometric growth.
-            while unresolved and not timed_out:
+            while unresolved and not timed_out and proven_win is None:
                 for col in list(unresolved):
                     self._node_limit = self._nodes + allowance
                     try:
@@ -417,9 +432,8 @@ class PerfectSolver:
                     unresolved.remove(col)
                     outcome = (value > 0) - (value < 0)
                     if outcome < 0:  # opponent, to move in the child, loses
-                        return RootResult(
-                            col, "proven_win", True, self._nodes, time.perf_counter() - start
-                        )
+                        proven_win = col
+                        break
                     if outcome == 0:
                         proven_draws.add(col)
                     else:
@@ -427,6 +441,32 @@ class PerfectSolver:
                         # refuted and must never be the timeout fallback.
                         proven_losing.add(col)
                 allowance *= 4
+
+            if proven_win is not None:
+                best = proven_win
+                if strong and len(ordered) > 1:
+                    candidates = [
+                        col
+                        for col in MOVE_ORDER
+                        if col in ordered and col not in proven_losing and col not in proven_draws
+                    ]
+                    max_win = (TOTAL_CELLS - 1 - position.moves) // 2
+                    best = self._refine_strong(
+                        position, candidates, proven_win, min_score=1, max_score=max_win
+                    )
+                return RootResult(
+                    best, "proven_win", True, self._nodes, time.perf_counter() - start
+                )
+
+            if not timed_out and not proven_draws:
+                best = ordered[0]
+                if strong and len(ordered) > 1:
+                    candidates = [col for col in MOVE_ORDER if col in ordered]
+                    min_loss = -((TOTAL_CELLS - 2 - position.moves) // 2)
+                    best = self._refine_strong(
+                        position, candidates, best, min_score=min_loss, max_score=-1
+                    )
+                return RootResult(best, "all_lost", True, self._nodes, time.perf_counter() - start)
         finally:
             self._deadline = None
 
@@ -441,11 +481,47 @@ class PerfectSolver:
                 return RootResult(draw, "timeout_draw", False, self._nodes, elapsed)
             # Every other root move was refuted: the draw is the game value.
             return RootResult(draw, "proven_draw", True, self._nodes, elapsed)
-        if not timed_out:
-            return RootResult(ordered[0], "all_lost", True, self._nodes, elapsed)
         candidates = [col for col in ordered if col not in proven_losing]
         move = candidates[0] if candidates else ordered[0]
         return RootResult(move, "fallback", False, self._nodes, elapsed)
+
+    def _refine_strong(
+        self,
+        position: BitPosition,
+        candidates: list[int],
+        initial_move: int,
+        *,
+        min_score: int,
+        max_score: int,
+    ) -> int:
+        """Refine an already-proven move to the fastest win or slowest loss.
+
+        Runs within the active ``self._deadline``. If the deadline expires,
+        returns the best proven move discovered so far (at least as strong
+        as ``initial_move``).
+        """
+        best_move = initial_move
+        try:
+            best_score = -self._solve_score_in_window(
+                position.played(initial_move), -max_score, -min_score
+            )
+            for col in candidates:
+                if col == initial_move:
+                    continue
+                need = best_score if _MOVE_RANK[col] < _MOVE_RANK[best_move] else best_score + 1
+                if need > max_score:
+                    continue
+                child = position.played(col)
+                bound = -need
+                value = self._search(child, bound, bound + 1)
+                if value > bound:
+                    continue
+                exact_child = self._solve_score_in_window(child, -max_score, min(value, bound))
+                best_move = col
+                best_score = -exact_child
+        except PerfectSearchTimeoutError:
+            pass
+        return best_move
 
     def _root_hint(self, position: BitPosition) -> int | None:
         """Best-move hint for root ordering, mirror-corrected.
@@ -479,9 +555,10 @@ class PerfectSolver:
 
         low = -((TOTAL_CELLS - position.moves) // 2)
         high = (TOTAL_CELLS + 1 - position.moves) // 2
+        return self._solve_score_in_window(position, low, high)
 
-        # Null-window iterative narrowing: each search answers whether the true
-        # score lies above or below a candidate threshold.
+    def _solve_score_in_window(self, position: BitPosition, low: int, high: int) -> int:
+        """Null-window iterative narrowing of ``position``'s exact score in ``[low, high]``."""
         while low < high:
             med = low + (high - low) // 2
             if med <= 0 and low // 2 < med:

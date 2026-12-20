@@ -330,9 +330,9 @@ def _spy_budgets(monkeypatch, agent: ExactAgent) -> list[float]:
     budgets: list[float] = []
     real = agent.solver.solve_root
 
-    def spy(position: BitPosition, *, time_budget: float = 3.0):
+    def spy(position: BitPosition, *, time_budget: float = 3.0, strong: bool = False):
         budgets.append(time_budget)
-        return real(position, time_budget=time_budget)
+        return real(position, time_budget=time_budget, strong=strong)
 
     monkeypatch.setattr(agent.solver, "solve_root", spy)
     return budgets
@@ -411,6 +411,59 @@ def test_exact_agent_fallback_respects_column_mask():
     agent = exact_agent(time_budget=0.05)
     board = empty_board()
     assert agent(board, 1, [2]) == 2
+
+
+def test_solve_root_strong_picks_fastest_win_and_slowest_loss():
+    solver = PerfectSolver(table_size_bits=16)
+
+    # Winning position where weak search stops at a slower win (col 2, +3),
+    # while strong refinement finds the fastest win (col 5, +4, center-first over col 0).
+    win_pos = BitPosition.from_moves(
+        [0, 6, 3, 3, 1, 2, 1, 1, 1, 2, 3, 3, 3, 5, 5, 4, 5, 1, 2, 5, 3, 6, 1, 2]
+    )
+    weak_res = solver.solve_root(win_pos, time_budget=3.0, strong=False)
+    strong_res = solver.solve_root(win_pos, time_budget=3.0, strong=True)
+    assert weak_res.outcome == "proven_win" and weak_res.proven
+    assert strong_res.outcome == "proven_win" and strong_res.proven
+    assert strong_res.move == solver.best_move(win_pos, weak=False) == 5
+
+    # Losing position where weak search returns the first ordered move (col 3, -3),
+    # while strong refinement picks the slowest loss (col 4, -2, center-first).
+    loss_pos = BitPosition.from_moves(
+        [1, 2, 1, 1, 2, 1, 2, 1, 1, 4, 0, 5, 3, 3, 2, 2, 4, 2, 5, 5, 4, 4, 6, 5]
+    )
+    strong_loss = solver.solve_root(loss_pos, time_budget=3.0, strong=True)
+    assert strong_loss.outcome == "all_lost" and strong_loss.proven
+    assert strong_loss.move == solver.best_move(loss_pos, weak=False) == 4
+
+
+def test_solve_root_strong_keeps_proven_win_when_refinement_times_out(monkeypatch):
+    """If the deadline expires during strong refinement, the already-proven
+    winning move from Phase 1 is preserved with proven=True."""
+    from pefforza.agent.search.perfect import PerfectSearchTimeoutError
+
+    solver = PerfectSolver(table_size_bits=14)
+    win_pos = BitPosition.from_moves(
+        [0, 6, 3, 3, 1, 2, 1, 1, 1, 2, 3, 3, 3, 5, 5, 4, 5, 1, 2, 5, 3, 6, 1, 2]
+    )
+
+    def timeout_refine(*_args, **_kwargs):
+        raise PerfectSearchTimeoutError("refinement budget exhausted")
+
+    monkeypatch.setattr(solver, "_solve_score_in_window", timeout_refine)
+    result = solver.solve_root(win_pos, time_budget=3.0, strong=True)
+    assert result.proven and result.outcome == "proven_win"
+    assert solver.solve(win_pos.played(result.move), weak=True).score == -1
+
+
+def test_exact_agent_strong_mode_uses_strong_refinement():
+    win_pos = BitPosition.from_moves(
+        [0, 6, 3, 3, 1, 2, 1, 1, 1, 2, 3, 3, 3, 5, 5, 4, 5, 1, 2, 5, 3, 6, 1, 2]
+    )
+    board = win_pos.to_board()
+    valid = [c for c in range(COLS) if board[0, c] == 0]
+    agent = exact_agent(time_budget=3.0, book=None, strong=True)
+    assert agent(board, win_pos.to_move, valid) == 5
 
 
 def test_dunder_version_matches_installed_metadata():

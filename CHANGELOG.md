@@ -10,6 +10,10 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ### Added
 
+- Anytime strong solving past the opening book: passing `strong=True` to
+  `PerfectSolver.solve_root()`, `ExactAgent`, or `exact_agent()` refines
+  proven wins and losses within the remaining move budget to pick the
+  fastest win or slowest loss, keeping the proven move on timeout.
 - Continuous board re-localization: `BoardDetector.relocalize()` detects
   camera or board movement beyond static jitter and updates the warp
   automatically while ignoring occluded frames; enabled by default in
