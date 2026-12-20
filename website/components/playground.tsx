@@ -256,9 +256,9 @@ export function Playground() {
         <div className="demo-note">
           <Sparkles size={18} />
           <p>
-            A little taste of Pefforza. This browser demo uses its own search
-            opponent. Run the Python project for the full solver, neural agent,
-            camera, and voice.
+            Play the browser demo up to Impossible — powered by the exported
+            exact opening book and bitboard solver. Run the Python project for
+            the compiled C core, neural agent, camera, and voice.
           </p>
         </div>
         <a
@@ -278,7 +278,12 @@ export function Playground() {
           <Select
             value={difficulty}
             onValueChange={(value) => {
-              if (value === 'easy' || value === 'medium' || value === 'hard')
+              if (
+                value === 'easy' ||
+                value === 'medium' ||
+                value === 'hard' ||
+                value === 'impossible'
+              )
                 dispatch({ type: 'reset', difficulty: value });
             }}
           >
@@ -294,6 +299,7 @@ export function Playground() {
               <SelectItem value="easy">Easy</SelectItem>
               <SelectItem value="medium">Medium</SelectItem>
               <SelectItem value="hard">Hard</SelectItem>
+              <SelectItem value="impossible">Impossible</SelectItem>
             </SelectContent>
           </Select>
         </div>

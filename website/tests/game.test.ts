@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import cases from './python-rules.json';
+import solverCases from './python-solver.json';
 import {
   ai,
   human,
@@ -15,6 +16,7 @@ import {
   windows,
   type Board,
 } from '../lib/game';
+import { ExactSolver, fromBoard, lookupBook } from '../lib/solver';
 import { gameReducer } from '../components/playground';
 
 await test('browser rules match Python on 2,377 positions from 100 complete games', () => {
@@ -114,4 +116,36 @@ await test('turn locking, AI failure/retry, reset, and stale replies', () => {
   assert.equal(reset.round, 1);
   assert.equal(reset.board.filter(Boolean).length, 0);
   assert.equal(gameReducer(reset, { type: 'ai', column: 1 }), reset);
+});
+
+await test('browser opening book answers openings and mirrors symmetrically', () => {
+  const empty = newBoard();
+  assert.equal(lookupBook(fromBoard(empty, ai)), 3);
+  assert.equal(chooseMove(empty, 'impossible'), 3);
+
+  // Mirror symmetry: replies to col 0 and col 6 must be mirrors of each other.
+  const left = drop(empty, 0, human)!;
+  const right = drop(empty, 6, human)!;
+  const replyLeft = lookupBook(fromBoard(left, ai));
+  const replyRight = lookupBook(fromBoard(right, ai));
+  assert.ok(replyLeft !== null && replyRight !== null);
+  assert.equal(replyLeft + replyRight, cols - 1);
+});
+
+await test('browser exact solver preserves game value on all 24 exported Python oracle endgames', () => {
+  const solver = new ExactSolver(16);
+  for (const item of solverCases) {
+    const pos = fromBoard(item.board, ai);
+    const decision = solver.solveRoot(pos, 3000, false);
+    assert.equal(decision.source, 'proven');
+    const score = item.scores[decision.move];
+    assert.ok(score !== null && score !== undefined);
+    const legalScores = item.scores.filter((s): s is number => s !== null);
+    const best = Math.max(...legalScores);
+    assert.equal(
+      Math.sign(score),
+      Math.sign(best),
+      `move ${decision.move} (score ${score}) lost value vs best ${best} on ${item.moves.join('')}`,
+    );
+  }
 });
