@@ -4,23 +4,23 @@
     "command": "python -m pefforza.scorecard --profile full",
     "profile": "full",
     "impossible_time_budget": 3.0,
-    "pefforza_version": "0.6.0",
+    "pefforza_version": "0.6.1",
     "git": {
-      "sha": "91f84ffa07040f07f15da4f4ae8be49705314939",
+      "sha": "a42957237c2c82ff48291cc59f941594b74baf63",
       "dirty": false
     },
     "machine": {
       "os": "Linux",
       "os_release": "7.0.0-1024-azure",
       "arch": "x86_64",
-      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "cpu": "AMD EPYC 7763 64-Core Processor",
       "cpu_count": 4,
       "python": "3.12.16",
       "ci": true,
-      "fingerprint": "Linux|AMD EPYC 9V74 80-Core Processor|4|py3.12"
+      "fingerprint": "Linux|AMD EPYC 7763 64-Core Processor|4|py3.12"
     },
-    "started_utc": "2026-12-20T18:09:20+00:00",
-    "duration_seconds": 580.9,
+    "started_utc": "2026-12-20T20:45:02+00:00",
+    "duration_seconds": 572.4,
     "solver_backend": "c",
     "native_solver": {
       "repository": "https://github.com/PascalPons/connect4",
@@ -34,9 +34,9 @@
     },
     "data": {
       "oracle_positions.json": "c1d9a2d9daeebb9d3a47c5883a5f14adae5d8cb8d41c114b9ce3018ac3fc0895",
-      "heldout_positions.json": "c6c55312dab356b6be811eca297485895b6122e5eec7e8902012aea0b3134df5",
+      "heldout_positions.json": "8b034b4585c4f0efa33b423cc39f9ed733f847f3e88c68e95051be18011c2be3",
       "neural_training_keys.xz": "c303d57dbd2ce820030bf7a7dc2f39fb6190826dda4f0ff63e2e8f55de8511b9",
-      "opening_book.xz": "ff0f12f8238533e1f4d46d76f063d3d46f90bf3f0733e64253fba66bdcdfa284",
+      "opening_book.xz": "c237aa04661296b1206444c65cfbb028c8ebcadb70e045f0b822aac821ef39c8",
       "notebook_model.zip": "99f09073a619e56a3fb3342719f9c870fb480f20e53f0706899a2177384ccdee",
       "uci-connect-4/connect+4.zip": "81cc51ce1556f1f927bf0d6f3f16f61e277bb8647c5a49426d272b792a30a205",
       "pons-benchmark/SHA256SUMS": "c3e4d2e3e75c30c97893c28c7d52b17ad924288d74520d5b2ee63b3f032abbaa"
@@ -139,73 +139,73 @@
     },
     "oracle.line.impossible.latency_p50": {
       "kind": "seconds",
-      "value": 0.0005,
+      "value": 0.0007,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.0005,
-        0.0006
+        0.0007,
+        0.0008
       ]
     },
     "oracle.line.impossible.latency_p95": {
       "kind": "seconds",
-      "value": 0.0009,
+      "value": 0.0013,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.0009,
-        0.001
+        0.0012,
+        0.0014
       ]
     },
     "oracle.line.impossible.latency_p99": {
       "kind": "seconds",
-      "value": 0.0018,
+      "value": 0.0022,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.0014,
-        0.0084
+        0.0018,
+        0.0104
       ]
     },
     "oracle.line.impossible.latency_max": {
       "kind": "seconds",
-      "value": 0.0084,
+      "value": 0.0104,
       "better": "lower",
       "deterministic": false,
       "limit": 3.0
     },
     "oracle.random.impossible.value_preserving": {
       "kind": "rate",
-      "k": 175,
+      "k": 179,
       "n": 183,
-      "value": 0.956284,
+      "value": 0.978142,
       "ci95": [
-        0.916121,
-        0.977685
+        0.945155,
+        0.991468
       ],
       "better": "higher",
       "deterministic": false
     },
     "oracle.random.impossible.value_preserving_critical": {
       "kind": "rate",
-      "k": 87,
+      "k": 91,
       "n": 95,
-      "value": 0.915789,
+      "value": 0.957895,
       "ci95": [
-        0.842548,
-        0.956712
+        0.896691,
+        0.983506
       ],
       "better": "higher",
       "deterministic": false
     },
     "oracle.random.impossible.exactly_optimal": {
       "kind": "rate",
-      "k": 147,
+      "k": 158,
       "n": 183,
-      "value": 0.803279,
+      "value": 0.863388,
       "ci95": [
-        0.739704,
-        0.854383
+        0.806109,
+        0.905725
       ],
       "better": "higher",
       "deterministic": false
@@ -213,10 +213,6 @@
     "oracle.random.impossible.misses": {
       "kind": "info",
       "value": [
-        "725",
-        "755",
-        "457722",
-        "755765",
         "427444224",
         "472413443",
         "744473214",
@@ -225,52 +221,52 @@
     },
     "oracle.random.impossible.unfinished_proofs": {
       "kind": "count",
-      "value": 34,
+      "value": 9,
       "better": "lower",
       "deterministic": false
     },
     "oracle.random.impossible.decisions": {
       "kind": "info",
       "value": {
-        "book": 15,
-        "fallback": 34,
-        "proven": 83,
-        "safety_net": 51
+        "book": 46,
+        "safety_net": 51,
+        "proven": 77,
+        "fallback": 9
       }
     },
     "oracle.random.impossible.latency_p50": {
       "kind": "seconds",
-      "value": 0.0011,
+      "value": 0.0009,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.0009,
-        0.004
+        0.0008,
+        0.0012
       ]
     },
     "oracle.random.impossible.latency_p95": {
       "kind": "seconds",
-      "value": 2.9507,
+      "value": 2.351,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        2.9507,
-        2.9508
+        0.8724,
+        2.951
       ]
     },
     "oracle.random.impossible.latency_p99": {
       "kind": "seconds",
-      "value": 2.951,
+      "value": 2.9511,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        2.9508,
+        2.951,
         null
       ]
     },
     "oracle.random.impossible.latency_max": {
       "kind": "seconds",
-      "value": 2.951,
+      "value": 2.9513,
       "better": "lower",
       "deterministic": false,
       "limit": 3.0
@@ -1013,25 +1009,25 @@
     },
     "tromp.book.wdl_match": {
       "kind": "rate",
-      "k": 461,
-      "n": 461,
+      "k": 67557,
+      "n": 67557,
       "value": 1.0,
       "ci95": [
-        0.991736,
+        0.999943,
         1.0
       ],
       "better": "higher",
       "deterministic": true,
-      "failure_upper95": 0.006477
+      "failure_upper95": 4.4e-05
     },
     "tromp.solver.wdl_match": {
       "kind": "rate",
-      "k": 73,
+      "k": 72,
       "n": 101,
-      "value": 0.722772,
+      "value": 0.712871,
       "ci95": [
-        0.628538,
-        0.800682
+        0.61812,
+        0.792024
       ],
       "better": "higher",
       "deterministic": false
@@ -1044,7 +1040,7 @@
     },
     "tromp.solver.unfinished": {
       "kind": "count",
-      "value": 28,
+      "value": 29,
       "better": "lower",
       "deterministic": false
     },
@@ -1129,13 +1125,13 @@
     },
     "pons.L2_R1.mean_seconds": {
       "kind": "seconds",
-      "value": 0.0,
+      "value": 0.0001,
       "better": "lower",
       "deterministic": false
     },
     "pons.L2_R1.max_seconds": {
       "kind": "seconds",
-      "value": 0.003,
+      "value": 0.0037,
       "better": "lower",
       "deterministic": false
     },
@@ -1175,13 +1171,13 @@
     },
     "pons.L2_R2.mean_seconds": {
       "kind": "seconds",
-      "value": 0.0087,
+      "value": 0.0108,
       "better": "lower",
       "deterministic": false
     },
     "pons.L2_R2.max_seconds": {
       "kind": "seconds",
-      "value": 0.1793,
+      "value": 0.2237,
       "better": "lower",
       "deterministic": false
     },
@@ -1227,7 +1223,7 @@
     },
     "pons.L1_R1.max_seconds": {
       "kind": "seconds",
-      "value": 0.0168,
+      "value": 0.0211,
       "better": "lower",
       "deterministic": false
     },
@@ -1242,12 +1238,12 @@
     },
     "pons.L1_R2.exact_match": {
       "kind": "rate",
-      "k": 48,
+      "k": 46,
       "n": 50,
-      "value": 0.96,
+      "value": 0.92,
       "ci95": [
-        0.865399,
-        0.988961
+        0.811618,
+        0.96845
       ],
       "better": "higher",
       "deterministic": false
@@ -1260,13 +1256,13 @@
     },
     "pons.L1_R2.unfinished": {
       "kind": "count",
-      "value": 2,
+      "value": 4,
       "better": "lower",
       "deterministic": false
     },
     "pons.L1_R2.mean_seconds": {
       "kind": "seconds",
-      "value": 0.4931,
+      "value": 0.5645,
       "better": "lower",
       "deterministic": false
     },
@@ -1287,12 +1283,12 @@
     },
     "pons.L1_R3.exact_match": {
       "kind": "rate",
-      "k": 9,
+      "k": 8,
       "n": 50,
-      "value": 0.18,
+      "value": 0.16,
       "ci95": [
-        0.097702,
-        0.307961
+        0.083374,
+        0.285142
       ],
       "better": "higher",
       "deterministic": false
@@ -1305,13 +1301,13 @@
     },
     "pons.L1_R3.unfinished": {
       "kind": "count",
-      "value": 41,
+      "value": 42,
       "better": "lower",
       "deterministic": false
     },
     "pons.L1_R3.mean_seconds": {
       "kind": "seconds",
-      "value": 2.6065,
+      "value": 2.6337,
       "better": "lower",
       "deterministic": false
     },
@@ -1332,16 +1328,16 @@
     },
     "pons.book.exact_match": {
       "kind": "rate",
-      "k": 43,
-      "n": 43,
+      "k": 1128,
+      "n": 1128,
       "value": 1.0,
       "ci95": [
-        0.91799,
+        0.996606,
         1.0
       ],
       "better": "higher",
       "deterministic": true,
-      "failure_upper95": 0.067297
+      "failure_upper95": 0.002652
     },
     "heldout.disjoint": {
       "kind": "check",
@@ -1356,7 +1352,7 @@
       "stale_records": [],
       "keys_match_model": true,
       "sources": {
-        "opening_book.xz": "ff0f12f8238533e1f4d46d76f063d3d46f90bf3f0733e64253fba66bdcdfa284",
+        "opening_book.xz": "c237aa04661296b1206444c65cfbb028c8ebcadb70e045f0b822aac821ef39c8",
         "oracle_positions.json": "c1d9a2d9daeebb9d3a47c5883a5f14adae5d8cb8d41c114b9ce3018ac3fc0895",
         "teacher.npz": "9be1f8d2410ffda52c16a572ad36f4942321558fa0b746e15232c1ae72e5b534",
         "notebook_model.zip": "99f09073a619e56a3fb3342719f9c870fb480f20e53f0706899a2177384ccdee"
@@ -1446,37 +1442,37 @@
     },
     "heldout.impossible.latency_p50": {
       "kind": "seconds",
-      "value": 0.0008,
+      "value": 0.001,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.0007,
-        0.0008
+        0.0009,
+        0.0011
       ]
     },
     "heldout.impossible.latency_p95": {
       "kind": "seconds",
-      "value": 0.0705,
+      "value": 0.0866,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.047,
-        0.1101
+        0.0576,
+        0.1359
       ]
     },
     "heldout.impossible.latency_p99": {
       "kind": "seconds",
-      "value": 0.4517,
+      "value": 0.5592,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.2471,
-        1.0274
+        0.3034,
+        1.2521
       ]
     },
     "heldout.impossible.latency_max": {
       "kind": "seconds",
-      "value": 1.8626,
+      "value": 2.2963,
       "better": "lower",
       "deterministic": false,
       "limit": 3.0

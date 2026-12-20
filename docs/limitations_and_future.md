@@ -13,9 +13,10 @@ limits, the improvement roadmap, and a glossary of project terms.
    per column, one sentinel bit). Wins, threats and legal moves are a few
    shifts and masks instead of array scans, which makes the `hard` tier an
    order of magnitude faster than the matrix baseline it is pinned to.
-2. **Opening book lookup**: the book is a sorted array of 533k canonical keys
-   (950 KiB compressed, loaded once); a lookup is one binary search, so the
-   first 17 plies are answered in well under a millisecond.
+2. **Opening book lookup**: the book is a sorted array of 661k canonical keys
+   (1.08 MiB compressed, loaded once) covering every AI-line position up to
+   ply 17 and every reachable off-book position up to ply 8; a lookup is one
+   binary search, answered in well under a millisecond.
 3. **Interleaved root proofs**: past the book, `solve_root` gives every
    unresolved root move a geometrically growing node allowance, so a cheap
    winning proof is not starved behind expensive refutations. On the
@@ -32,15 +33,13 @@ limits, the improvement roadmap, and a glossary of project terms.
 
 ## 2. Known limitations
 
-1. **Off-book positions**: the book covers every position the `impossible`
-   AI can reach *when it plays from the first move*. If it joins a game in
-   progress (e.g. a physical board where someone else played the opening),
-   shallow positions may be unprovable within the budget and the move is
-   the tactically-safe fallback. With the compiled search, 175 of the
-   oracle's 183 random positions kept their value, on the CI runner and on
-   a Ryzen 5 5600X alike; the 8 misses are positions at plies 3 to 9 whose
-   proof does not fit the budget. The count depends on how many proofs
-   finish in time, so on the CPU and the run.
+1. **Off-book positions**: the book covers every position up to ply 8
+   (including all 67,557 positions of John Tromp's 8-ply database) and every
+   position the `impossible` AI can reach along its own lines up to ply 17.
+   If it joins a game in progress past ply 8 off its own lines (e.g. a
+   physical board where someone else played plies 9–12), some shallow
+   off-book positions may be unprovable within the budget and the move is
+   the tactically-safe fallback.
    The README tables, generated from `benchmarks/scorecard.json`, give the
    CI runner's figures, including the held-out set's 3,000 off-book
    positions. Every fallback move is logged at INFO level
@@ -94,9 +93,9 @@ limits, the improvement roadmap, and a glossary of project terms.
 | Priority | Improvement | Why | Files | Risk |
 |:---|:---|:---|:---|:---|
 | **P1** | **Real webcam fixtures** | Regression-test vision on real lighting, glare and boards, not just rendered scenes. | `tests/fixtures/vision/` | Low |
-| **P2** | **Off-book coverage** | Add all positions up to ~ply 8 to the book so joining a game in progress is also perfect. | `scripts/build_opening_book.py`, `book.py` | Low |
 
-Done since the previous roadmap: ONNX export and PyTorch-free neural
+Done since the previous roadmap: off-book opening-book coverage through ply 8
+(100% of Tromp's 8-ply database), ONNX export and PyTorch-free neural
 inference (`pefforza.agent.onnx_export`), perfect play in the browser
 (`website/` opening book + bitboard solver), strong solving past the book
 (`strong=True`), continuous re-localization, automatic color calibration

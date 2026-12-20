@@ -14,10 +14,11 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    pochi shift e maschere invece di scansioni di array, e questo rende il
    livello `hard` un ordine di grandezza più veloce della baseline a matrice
    a cui è vincolato.
-2. **Lookup dell'opening book**: il book è un array ordinato di 533k chiavi
-   canoniche (950 KiB compressi, caricato una volta); un lookup è una
-   ricerca binaria, quindi i primi 17 ply ricevono risposta in molto meno di
-   un millisecondo.
+2. **Lookup dell'opening book**: il book è un array ordinato di 661k chiavi
+   canoniche (1,08 MiB compressi, caricato una volta) che copre tutte le
+   posizioni lungo le linee dell'IA fino al ply 17 e tutte le posizioni
+   raggiungibili fuori book fino al ply 8; un lookup è una ricerca binaria,
+   risolta in molto meno di un millisecondo.
 3. **Dimostrazioni alternate alla radice**: oltre il book, `solve_root` dà a
    ogni mossa radice non ancora risolta un budget di nodi che cresce
    geometricamente, così una dimostrazione di vittoria economica non resta
@@ -38,16 +39,13 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
 
 ## 2. Limiti noti
 
-1. **Posizioni fuori dal book**: il book copre ogni posizione che l'IA
-   `impossible` può raggiungere *quando gioca dalla prima mossa*. Se entra in
-   una partita già iniziata (ad esempio su una scacchiera fisica dove
-   qualcun altro ha giocato l'apertura), le posizioni poco profonde possono
-   non essere dimostrabili entro il budget e la mossa è il ripiego
-   tatticamente sicuro. Con la ricerca compilata, 175 delle 183 posizioni
-   casuali dell'oracolo hanno conservato il valore, sia sul runner di CI sia
-   su un Ryzen 5 5600X; gli 8 errori sono posizioni tra i ply 3 e 9 la cui
-   dimostrazione non rientra nel budget. Il numero dipende da quante
-   dimostrazioni finiscono in tempo, quindi dalla CPU e dall'esecuzione. Le tabelle del README, generate da
+1. **Posizioni fuori dal book**: il book copre ogni posizione fino al ply 8
+   (incluse tutte le 67.557 posizioni del database a 8 ply di John Tromp) e
+   ogni posizione che l'IA `impossible` può raggiungere lungo le proprie
+   linee fino al ply 17. Se entra in una partita già iniziata oltre il ply 8
+   fuori dalle proprie linee (ad esempio su una scacchiera fisica ai ply
+   9-12), alcune posizioni possono non rientrare nel budget e la mossa è il
+   ripiego tatticamente sicuro. Le tabelle del README, generate da
    `benchmarks/scorecard.json`, riportano i dati del runner di CI, comprese
    le 3.000 posizioni fuori dal book del set held-out. Ogni mossa di ripiego
    viene registrata nel log a livello INFO
@@ -107,15 +105,15 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
 | Priorità | Miglioramento | Perché | File | Rischio |
 |:---|:---|:---|:---|:---|
 | **P1** | **Foto reali della webcam nei test** | Verificare la visione su luce, riflessi e scacchiere reali, non solo su scene disegnate. | `tests/fixtures/vision/` | Basso |
-| **P2** | **Copertura fuori book** | Aggiungere al book tutte le posizioni fino a ~ply 8, così anche entrare in una partita già iniziata è perfetto. | `scripts/build_opening_book.py`, `book.py` | Basso |
 
-Completati rispetto alla roadmap precedente: export ONNX e inferenza neurale
-senza PyTorch (`pefforza.agent.onnx_export`), gioco perfetto nel browser
-(opening book e bitboard solver in `website/`), soluzione forte oltre il
-book (`strong=True`), rilocalizzazione continua, calibrazione automatica
-dei colori (adattamento alla luce), rilevamento automatico degli angoli
-della scacchiera, addestramento neurale guidato dal solver e opening book
-esatto.
+Completati rispetto alla roadmap precedente: copertura dell'opening book
+fuori linea fino al ply 8 (100% del database a 8 ply di Tromp), export ONNX
+e inferenza neurale senza PyTorch (`pefforza.agent.onnx_export`), gioco
+perfetto nel browser (opening book e bitboard solver in `website/`),
+soluzione forte oltre il book (`strong=True`), rilocalizzazione continua,
+calibrazione automatica dei colori (adattamento alla luce), rilevamento
+automatico degli angoli della scacchiera, addestramento neurale guidato
+dal solver e opening book esatto.
 
 ---
 

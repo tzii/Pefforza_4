@@ -57,7 +57,7 @@ not byte-identical, and the bundled checkpoint predates the seeded initial
 weights, so retraining it gives a comparable, not identical, network):
 
 ```bash
-python scripts/build_opening_book.py --solver path/to/c4solver --max-ply 17
+python scripts/build_opening_book.py --solver path/to/c4solver --max-ply 17 --all-ply 8
 python scripts/build_oracle_set.py   --solver path/to/c4solver
 python scripts/build_teacher_set.py  --solver path/to/c4solver --games 30000 --out teacher.npz
 python -m pefforza.agent.train --teacher teacher.npz --epochs 12     --out pefforza/agent/models/notebook_model.zip
