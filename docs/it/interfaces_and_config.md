@@ -23,7 +23,7 @@ sono nel `PATH`; gli script nella root funzionano da un checkout dei sorgenti.
 | `python -m pefforza.agent.evaluate` | Partite, confronto tra livelli, oracolo | `--difficulty`, `--model`, `--opponent` (random, heuristic, minimax, self, model, hard, impossible, neural), `--games`, `--oracle`, `--oracle-set` (oracle, heldout), `--oracle-file`, `--oracle-source` (all, line, random), `--oracle-stride` | [evaluate.py](../../pefforza/agent/evaluate.py) |
 | `python -m pefforza.agent.train` | Distillazione dal solver o training PPO | `--teacher`, `--epochs`, `--out`; PPO: `--timesteps`, `--iterations`, `--opponent` (random, heuristic, hard), `--init` | [train.py](../../pefforza/agent/train.py) |
 | `python -m pefforza.agent.onnx_export` | Esporta un checkpoint SB3 `.zip` in `.onnx` per inferenza senza PyTorch | `--model`, `--out`, `--opset` | [onnx_export.py](../../pefforza/agent/onnx_export.py) |
-| `python scripts/build_opening_book.py` | Rigenera l'opening book (solver nativo) | `--solver`, `--max-ply` | [script](../../scripts/build_opening_book.py) |
+| `python scripts/build_opening_book.py` | Rigenera l'opening book (solver nativo) | `--solver`, `--max-ply`, `--all-ply`, `--base` | [script](../../scripts/build_opening_book.py) |
 | `python scripts/build_oracle_set.py` | Rigenera l'insieme dell'oracolo | `--solver`, `--seed` | [script](../../scripts/build_oracle_set.py) |
 | `python scripts/build_teacher_set.py` | Genera i dati di distillazione | `--solver`, `--games`, `--out` | [script](../../scripts/build_teacher_set.py) |
 | `python scripts/benchmark_search.py` | Benchmark dei motori di ricerca | vedi `--help` | [script](../../scripts/benchmark_search.py) |

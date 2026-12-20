@@ -23,7 +23,7 @@ After `pip install -e .` (or a wheel install) the console scripts are on the
 | `python -m pefforza.agent.evaluate` | Matches, tier comparison, oracle grading | `--difficulty`, `--model`, `--opponent` (random, heuristic, minimax, self, model, hard, impossible, neural), `--games`, `--oracle`, `--oracle-set` (oracle, heldout), `--oracle-file`, `--oracle-source` (all, line, random), `--oracle-stride` | [evaluate.py](../pefforza/agent/evaluate.py) |
 | `python -m pefforza.agent.train` | Solver distillation or PPO training | `--teacher`, `--epochs`, `--out`; PPO: `--timesteps`, `--iterations`, `--opponent` (random, heuristic, hard), `--init` | [train.py](../pefforza/agent/train.py) |
 | `python -m pefforza.agent.onnx_export` | Export an SB3 `.zip` checkpoint to `.onnx` for PyTorch-free inference | `--model`, `--out`, `--opset` | [onnx_export.py](../pefforza/agent/onnx_export.py) |
-| `python scripts/build_opening_book.py` | Regenerate the opening book (native solver) | `--solver`, `--max-ply` | [script](../scripts/build_opening_book.py) |
+| `python scripts/build_opening_book.py` | Regenerate the opening book (native solver) | `--solver`, `--max-ply`, `--all-ply`, `--base` | [script](../scripts/build_opening_book.py) |
 | `python scripts/build_oracle_set.py` | Regenerate the oracle set | `--solver`, `--seed` | [script](../scripts/build_oracle_set.py) |
 | `python scripts/build_teacher_set.py` | Generate distillation data | `--solver`, `--games`, `--out` | [script](../scripts/build_teacher_set.py) |
 | `python scripts/benchmark_search.py` | Search-engine benchmarks | see `--help` | [script](../scripts/benchmark_search.py) |

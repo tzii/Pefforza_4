@@ -107,10 +107,28 @@ def bundled():
 
 def test_bundled_book_covers_the_documented_depth(bundled):
     assert bundled.max_ply == 17
-    assert len(bundled) > 100_000
+    assert len(bundled) > 600_000
     first = bundled.lookup(BitPosition.empty())
     # Only the center column wins from the empty board.
     assert first is not None and first.move == 3 and first.score > 0
+
+
+def test_bundled_book_covers_all_offbook_positions_through_ply_8(bundled):
+    """Joining a game in progress at any legal non-terminal position up to
+    ply 8 hits the exact opening book without search."""
+    rng = random.Random(42)
+    checked = 0
+    for _ in range(300):
+        pos = BitPosition.empty()
+        for _ply in range(8):
+            pos = pos.played(rng.choice(pos.legal_columns()))
+            if pos.previous_player_won:
+                break
+            entry = bundled.lookup(pos)
+            assert entry is not None, f"missing off-book position at ply {pos.moves}"
+            assert pos.can_play(entry.move)
+            checked += 1
+    assert checked > 1500
 
 
 @pytest.mark.parametrize("ai_first", [True, False])

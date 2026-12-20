@@ -10,6 +10,12 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ### Added
 
+- Full off-book opening-book coverage through ply 8 (`scripts/build_opening_book.py
+  --all-ply 8`): `pefforza/agent/data/opening_book.xz` now holds 661,396
+  canonical entries (1.08 MiB), covering every reachable non-terminal
+  position up to ply 8 — including all 67,557 positions of John Tromp's
+  8-ply database — so joining a game in progress up to ply 8 plays
+  perfectly in under a millisecond.
 - ONNX export and PyTorch-free `neural` inference (`pefforza.agent.onnx_export`,
   optional extra `pip install -e ".[onnx]"`): export any SB3 checkpoint with
   `python -m pefforza.agent.onnx_export` and pass `--model path/to/model.onnx`
