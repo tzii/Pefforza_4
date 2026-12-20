@@ -105,7 +105,9 @@ scorecard.json`, shown in the job summary). Any regression fails the job:
   baseline's 95% interval - judged only when both runs come from the same
   machine (OS, CPU model, core count, Python version) and the same search
   backend;
-- a maximum move time above 110% of the move budget, on any machine;
+- a maximum move time above the move budget, on any machine (the search
+  stops `DEADLINE_MARGIN`, 50 ms, before the budget ends, so the whole move
+  fits it);
 - a metric that disappears, unless the new scorecard declares it retired.
 
 A metric is retired only in code: `RETIRED` in `pefforza/scorecard/run.py`

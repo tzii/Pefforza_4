@@ -34,8 +34,20 @@ logger = logging.getLogger(__name__)
 # for comparison remains available via pefforza.agent.minimax.
 HARD_BITBOARD_DEPTH = 8
 
-# Time budget of the exact-solver `impossible` backend.
+# Time budget of the exact-solver `impossible` backend: the longest a move may
+# take, from the moment the agent is asked to the moment it answers.
 IMPOSSIBLE_TIME_BUDGET = 3.0
+
+# The proof search stops this long before the move's budget runs out, so the
+# whole move fits inside the budget, not only the search: the board
+# conversion, the book lookup, the root ordering, the fallback choice, the
+# compiled search noticing its deadline (it checks every 1024 nodes) and
+# scheduler stalls (tens of milliseconds on shared CI runners). It is capped
+# at a quarter of the budget so that small budgets still leave most of their
+# time to the search (see :func:`deadline_margin`).
+DEADLINE_MARGIN = 0.05
+# The smallest budget handed to the solver (it rejects a budget of zero).
+MIN_SEARCH_BUDGET = 1e-6
 
 # With the pure-Python search, a *full* budget is never spent below this many
 # played tokens: shallow positions almost never fit an interactive weak solve
@@ -54,6 +66,11 @@ class Difficulty:
     name: str
     description: str
     factory: Callable[..., Agent]
+
+
+def deadline_margin(time_budget: float) -> float:
+    """Seconds of a move's budget kept back from the proof search."""
+    return min(DEADLINE_MARGIN, time_budget / 4)
 
 
 def bitboard_agent(depth: int = HARD_BITBOARD_DEPTH, seed: int | None = None) -> Agent:
@@ -77,7 +94,9 @@ class ExactDecision:
 
     ``source`` is ``book`` (opening-book lookup), ``proven`` (the solver
     finished a proof: ``outcome`` says which) or ``fallback`` (the budget
-    expired before any proof; the move only avoids an immediate loss).
+    expired before the proof; ``outcome`` ``timeout_draw`` means the move is
+    proven to draw at least, ``fallback`` that it only avoids an immediate
+    loss).
     """
 
     move: int
@@ -106,6 +125,9 @@ class ExactAgent:
 
     def __call__(self, board: Board, my_id: int, valid: list[int]) -> int:
         start = time.perf_counter()
+        # One deadline for the whole move: the search gets what is left of
+        # the budget minus the margin, never the full budget afresh.
+        deadline = start + self.time_budget - deadline_margin(self.time_budget)
         position = BitPosition.from_board(board, to_move=my_id)
         if self.book is not None:
             entry = self.book.lookup(position)
@@ -116,6 +138,10 @@ class ExactAgent:
             if self.solver.backend == "c" or position.moves >= EXACT_SOLVE_MIN_PLIES
             else OPENING_PROBE_BUDGET
         )
+        # Past the deadline already (only with a budget of microseconds), the
+        # solver still gets a token budget: it answers at once with its
+        # tactically-safe fallback, or a proof that needs no search.
+        budget = max(min(budget, deadline - time.perf_counter()), MIN_SEARCH_BUDGET)
         result = self.solver.solve_root(position, time_budget=budget)
         move = result.move if result.move in valid else valid[0]
         source: DecisionSource = "proven" if result.proven and move == result.move else "fallback"
@@ -123,10 +149,12 @@ class ExactAgent:
         if source == "fallback":
             # Every unfinished proof is visible in the log, not only in the scorecard.
             logger.info(
-                "impossible: no proof within %.2f s at ply %d; playing the tactically-safe "
-                "fallback, column %d",
+                "impossible: no proof within %.2f s at ply %d; playing %s, column %d",
                 budget,
                 position.moves,
+                "a move proven to draw at least"
+                if result.outcome == "timeout_draw" and move == result.move
+                else "the tactically-safe fallback",
                 move + 1,
             )
         return decided
@@ -148,7 +176,10 @@ def exact_agent(
     strongly optimal move - fastest win, slowest loss, else a draw.
 
     Beyond the book the exact solver weak-solves the position under a real
-    time budget: the move is proven value-preserving (a won game stays won,
+    time budget, which bounds the whole move: the search stops
+    :func:`deadline_margin` seconds early (``DEADLINE_MARGIN``, 50 ms at the
+    default budget) so the answer arrives within the budget, not after it.
+    The move is proven value-preserving (a won game stays won,
     a drawn one drawn) whenever the solver completes; how many proofs fit
     depends on the CPU and on whether the compiled search core is built
     (``python -m pefforza.agent.evaluate --oracle --difficulty impossible``;
@@ -246,6 +277,7 @@ def describe_difficulties() -> str:
 
 
 __all__ = [
+    "DEADLINE_MARGIN",
     "DEFAULT_DIFFICULTY",
     "DIFFICULTIES",
     "DIFFICULTY_NAMES",
@@ -255,9 +287,11 @@ __all__ = [
     "ExactDecision",
     "HARD_BITBOARD_DEPTH",
     "IMPOSSIBLE_TIME_BUDGET",
+    "MIN_SEARCH_BUDGET",
     "OPENING_PROBE_BUDGET",
     "bitboard_agent",
     "build_opponent",
+    "deadline_margin",
     "describe_difficulties",
     "exact_agent",
 ]

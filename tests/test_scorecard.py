@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import logging
+import re
 from pathlib import Path
 
 import pytest
@@ -173,9 +174,10 @@ def test_exact_agent_records_book_proof_and_fallback(caplog):
     assert not caplog.records  # book and proof moves are not logged
     bookless(BitPosition.empty().to_board(), 1, list(range(7)))
     assert bookless.last_decision is not None and bookless.last_decision.source == "fallback"
-    # Every unfinished proof is logged.
+    # Every unfinished proof is logged, with the time the search had: the
+    # budget less the deadline margin (at most 37.5 ms of the 50).
     (record,) = caplog.records
-    assert record.getMessage().startswith("impossible: no proof within 0.05 s at ply 0;")
+    assert re.match(r"impossible: no proof within 0\.0[0-4] s at ply 0;", record.getMessage())
 
 
 def test_rate_metric_shape():
@@ -334,14 +336,11 @@ def test_checks_counts_seconds_and_info():
     unbounded = _card({"m": secs(3.0, ci=(1.0, None))})
     assert _status(unbounded, _card({"m": secs(30.0)})) == OK
     assert _status(_card({"m": secs(1.0)}), _card({"m": secs(2.0)})) == NOT_JUDGED
-    # The maximum is held to the move budget on any machine.
-    assert (
-        _status(_card({"m": secs(2.5, limit=3.0)}), _card({"m": secs(3.2, limit=3.0)}, "m2")) == OK
-    )
-    assert (
-        _status(_card({"m": secs(2.5, limit=3.0)}), _card({"m": secs(3.4, limit=3.0)}, "m2"))
-        == REGRESSION
-    )
+    # The maximum is held to the move budget on any machine, with no allowance.
+    capped = _card({"m": secs(2.5, limit=3.0)})
+    assert _status(capped, _card({"m": secs(2.99, limit=3.0)}, "m2")) == OK
+    assert _status(capped, _card({"m": secs(3.0, limit=3.0)}, "m2")) == OK
+    assert _status(capped, _card({"m": secs(3.0009, limit=3.0)}, "m2")) == REGRESSION
 
     info = {"kind": "info", "value": [1]}
     assert _status(_card({"m": info}), _card({"m": {"kind": "info", "value": [2]}})) == CHANGED
@@ -524,9 +523,9 @@ def test_cli_run_compare_render(tmp_path: Path):
     assert main(["--profile", "smoke", "--out", str(out)]) == 0
     # A file compared with itself has no regression, except a move over its
     # time limit, which fails on its own (unit-tested on fixed values above).
-    # A move that exhausts the smoke profile's 0.2 s budget leaves only 20 ms
-    # of slack, less than a stall on a shared CI runner, so this wiring test
-    # caps the measured times at their limit instead of grading the runner.
+    # The smoke profile's 0.2 s budget keeps only 50 ms back from the search,
+    # about one stall of a shared CI runner, so this wiring test caps the
+    # measured times at their limit instead of grading the runner.
     timed = json.loads(out.read_text(encoding="utf-8"))
     for metric in timed["metrics"].values():
         if metric.get("limit") is not None:
