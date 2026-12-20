@@ -22,6 +22,9 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ### Fixed
 
+- `docs/search_engine.md` no longer describes `impossible`'s held-out proofs
+  as often running into the budget: that was the pure-Python search; the
+  README's held-out section gives the compiled core's figures.
 - Distillation feeds its batches to the model's device: on a machine with
   CUDA, SB3 puts the policy on the GPU and training failed on CPU tensors.
 - `python -m pefforza.agent.train --teacher ...` without `--seed` seeds the
