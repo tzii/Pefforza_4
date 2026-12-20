@@ -10,6 +10,10 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ### Added
 
+- ONNX export and PyTorch-free `neural` inference (`pefforza.agent.onnx_export`,
+  optional extra `pip install -e ".[onnx]"`): export any SB3 checkpoint with
+  `python -m pefforza.agent.onnx_export` and pass `--model path/to/model.onnx`
+  with `--difficulty neural` to run via `onnxruntime` without importing PyTorch.
 - Perfect play in the browser demo (`website/`): added an `Impossible`
   difficulty powered by a TypeScript port of the exact bitboard solver
   (`website/lib/solver.ts`) and an exported opening book through ply 11

@@ -51,6 +51,10 @@ dev = [
     "ruff>=0.6,<1",
     "mypy>=1.10,<3",
 ]
+onnx = [
+    "onnx>=1.16,<2",
+    "onnxruntime>=1.18,<2",
+]
 
 [project.scripts]
 pefforza-cli = "pefforza.cli.play_cli:main"
