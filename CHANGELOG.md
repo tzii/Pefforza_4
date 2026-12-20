@@ -22,6 +22,9 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ### Fixed
 
+- `pefforza.agent.train.train()` now includes the `.zip` suffix on the
+  checkpoint paths it logs and returns, matching the files written by
+  Stable-Baselines3.
 - `docs/search_engine.md` no longer describes `impossible`'s held-out proofs
   as often running into the budget: that was the pure-Python search; the
   README's held-out section gives the compiled core's figures.

@@ -132,7 +132,9 @@ def test_training_opponents():
 def test_ppo_train_and_fine_tune_smoke(tmp_path):
     ppo = {"n_steps": 32, "batch_size": 32, "n_epochs": 1}
     final = train(timesteps=32, iterations=1, log_dir=None, models_dir=tmp_path, seed=0, **ppo)
-    assert final.with_suffix(".zip").exists()
+    assert final == tmp_path / "ppo_connect4.zip"
+    assert final.is_file()
+    assert (tmp_path / "ppo_connect4_32.zip").is_file()
     tuned = train(
         timesteps=32,
         iterations=1,
@@ -140,10 +142,10 @@ def test_ppo_train_and_fine_tune_smoke(tmp_path):
         models_dir=tmp_path / "tuned",
         seed=0,
         opponent="heuristic",
-        init=final.with_suffix(".zip"),
+        init=final,
         **ppo,
     )
-    assert tuned.with_suffix(".zip").exists()
+    assert tuned.is_file()
 
 
 def test_cli_distillation(tmp_path, monkeypatch):

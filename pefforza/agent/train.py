@@ -294,11 +294,11 @@ def train(
 
     for i in range(1, iterations + 1):
         model.learn(total_timesteps=timesteps, reset_num_timesteps=False, tb_log_name="PPO")
-        ckpt = models_dir / f"ppo_connect4_{timesteps * i}"
+        ckpt = models_dir / f"ppo_connect4_{timesteps * i}.zip"
         model.save(str(ckpt))
         logger.info("Saved checkpoint: %s", ckpt)
 
-    final = models_dir / "ppo_connect4"
+    final = models_dir / "ppo_connect4.zip"
     model.save(str(final))
     logger.info("Saved final model: %s", final)
     return final
