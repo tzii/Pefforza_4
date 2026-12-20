@@ -63,6 +63,24 @@ def test_corrupt_or_foreign_files_are_rejected(tmp_path):
         OpeningBook.load(truncated)
 
 
+def test_a_truncated_header_degrades_to_search(monkeypatch, tmp_path, caplog):
+    """Review finding: a file holding only the magic raised struct.error,
+    which default_book() does not catch, instead of falling back."""
+    import lzma
+
+    stub = tmp_path / "stub.xz"
+    stub.write_bytes(lzma.compress(b"PFZBOOK1"))
+    with pytest.raises(ValueError, match="truncated header"):
+        OpeningBook.load(stub)
+    monkeypatch.setattr(book_module, "DEFAULT_BOOK_PATH", stub)
+    book_module.default_book.cache_clear()
+    try:
+        assert book_module.default_book() is None
+        assert "Opening book unavailable" in caplog.text
+    finally:
+        book_module.default_book.cache_clear()
+
+
 def test_keys_must_be_strictly_increasing():
     keys = np.array([5, 5], dtype=np.uint64)
     with pytest.raises(ValueError):

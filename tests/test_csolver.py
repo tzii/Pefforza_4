@@ -12,6 +12,7 @@ instead of skipping.
 from __future__ import annotations
 
 import os
+import sys
 import threading
 import time
 
@@ -190,6 +191,13 @@ def test_table_access_and_validation():
         _csolver.Solver(3)
     with pytest.raises(RuntimeError, match="initialized"):
         _csolver.Solver.__new__(_csolver.Solver).get(0)
+
+
+@pytest.mark.skipif(sys.maxsize > 2**32, reason="needs a 32-bit size_t")
+def test_a_table_too_large_for_the_address_space_is_refused():
+    """Review finding: 2^29 entries of 8 bytes wrap to 0 on 32-bit builds."""
+    with pytest.raises(OverflowError, match="table_size_bits=29"):
+        _csolver.Solver(29)
 
 
 def test_backend_selection(monkeypatch):
