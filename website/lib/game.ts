@@ -1,10 +1,10 @@
-// Browser-only demonstration. Geometry is exported from pefforza/constants.py.
-// This bounded search is independent of the full Python solver and neural model.
+// Browser demonstration. Geometry and opening book are exported from Python.
 import geometry from './geometry.json';
+import { chooseImpossibleMove } from './solver';
 
 export const { rows, cols, winLength, empty, ai, human, windows } = geometry;
 export type Board = number[];
-export type Difficulty = 'easy' | 'medium' | 'hard';
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'impossible';
 export const newBoard = (): Board => Array(rows * cols).fill(empty);
 export const legalColumns = (board: Board): number[] =>
   Array.from({ length: cols }, (_, c) => c).filter((c) => board[c] === empty);
@@ -79,6 +79,10 @@ export function chooseMove(
     return legal[
       Math.min(legal.length - 1, Math.floor(random() * legal.length))
     ];
+  if (difficulty === 'impossible') {
+    const move = chooseImpossibleMove(board);
+    return move !== null && legal.includes(move) ? move : legal[0];
+  }
   for (const player of [ai, human]) {
     for (const column of legal) {
       const next = drop(board, column, player);

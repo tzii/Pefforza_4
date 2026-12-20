@@ -105,13 +105,14 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
 |:---|:---|:---|:---|:---|
 | **P1** | **Foto reali della webcam nei test** | Verificare la visione su luce, riflessi e scacchiere reali, non solo su scene disegnate. | `tests/fixtures/vision/` | Basso |
 | **P2** | **Copertura fuori book** | Aggiungere al book tutte le posizioni fino a ~ply 8, così anche entrare in una partita già iniziata è perfetto. | `scripts/build_opening_book.py`, `book.py` | Basso |
-| **P3** | **Gioco perfetto nel browser** | Portare lookup del book e solver nella demo del sito (TypeScript/WASM). | `website/` | Medio |
 | **P3** | **Export ONNX** | Eseguire il livello neurale senza PyTorch. | nuovo modulo di export | Medio |
 
-Completati rispetto alla roadmap precedente: soluzione forte oltre il book
-(`strong=True`), rilocalizzazione continua, calibrazione automatica dei
-colori (adattamento alla luce), rilevamento automatico degli angoli della
-scacchiera, addestramento neurale guidato dal solver e opening book esatto.
+Completati rispetto alla roadmap precedente: gioco perfetto nel browser
+(opening book e bitboard solver in `website/`), soluzione forte oltre il
+book (`strong=True`), rilocalizzazione continua, calibrazione automatica
+dei colori (adattamento alla luce), rilevamento automatico degli angoli
+della scacchiera, addestramento neurale guidato dal solver e opening book
+esatto.
 
 ---
 

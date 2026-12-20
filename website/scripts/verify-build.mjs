@@ -90,6 +90,22 @@ assert.equal(
   Math.floor(geometry.cols / 2),
   'Hard should open in the center',
 );
+workerScope.onmessage({
+  data: {
+    board: Array(geometry.rows * geometry.cols).fill(geometry.empty),
+    difficulty: 'impossible',
+  },
+});
+assert.equal(
+  responses.length,
+  2,
+  'Compiled worker should answer an impossible move request',
+);
+assert.equal(
+  responses[1].column,
+  Math.floor(geometry.cols / 2),
+  'Impossible should open in the center from the opening book',
+);
 console.log(
   `Pages export verified: ${assetCount} asset references, canonical URL, section order, and compiled AI worker.`,
 );
