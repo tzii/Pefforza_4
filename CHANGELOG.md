@@ -8,6 +8,8 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-20
+
 ### Added
 
 - `scripts/build_heldout_set.py --extra-training-keys` builds a comparison
@@ -255,5 +257,6 @@ and gets none wrong. Vision is tested on rendered scenes only.
 - Installable package, console entrypoints, CI, and the bundled PPO
   checkpoint.
 
-[Unreleased]: https://github.com/tzii/Pefforza_4/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/tzii/Pefforza_4/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/tzii/Pefforza_4/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/tzii/Pefforza_4/releases/tag/v0.6.0
