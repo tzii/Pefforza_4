@@ -10,6 +10,11 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ### Fixed
 
+- The held-out leakage check (`heldout.disjoint`) and the held-out builder
+  now see the mirror image of a book child: a symmetric book entry stores
+  one off-center move, so the mirrored child (for example `544434433555`)
+  was not counted as on the book's line. The bundled 3,000 positions were
+  already clean under the corrected check.
 - The scorecard compare fails on a failing check even when the baseline
   lacks it or used another profile, and `compare` without a baseline fails
   on failing checks too. Before, a check added together with a bug was only

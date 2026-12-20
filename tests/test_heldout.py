@@ -174,6 +174,20 @@ def test_on_book_line():
         assert not on_book_line(BitPosition.from_moves(item.moves), book)
 
 
+def test_on_book_line_sees_the_mirrored_child_of_a_symmetric_entry():
+    """Review finding: a symmetric book entry stores one off-center move, so
+    the mirror image of its child was not recognised as on the book's line."""
+    book = default_book()
+    assert book is not None
+    child = BitPosition.from_moves([int(c) - 1 for c in "544434433553"])
+    mirrored = BitPosition.from_moves([int(c) - 1 for c in "544434433555"])
+    assert child.canonical_key == mirrored.canonical_key and child.key != mirrored.key
+    parent = BitPosition.from_moves([int(c) - 1 for c in "54443443355"])
+    assert parent.key == parent.canonical_key  # symmetric
+    assert on_book_line(child, book)
+    assert on_book_line(mirrored, book)
+
+
 def test_oracle_training_overlap_counts_per_source():
     oracle = load_oracle_positions()
     deep = [p for p in oracle if p.source == "line" and p.ply > 20][:2]
