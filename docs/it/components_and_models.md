@@ -82,16 +82,18 @@ ciascun blocco logico e le strutture dati che modellano il gioco.
 * **Responsabilità**: accettare solo letture fisicamente e temporalmente
   plausibili - gravità, conteggi con il rosso che inizia, esito coerente e
   transizione legale (una pedina o un giro completo) dall'ultimo stato
-  accettato; una scacchiera svuotata dopo una partita finita avvia una nuova
-  partita.
+  accettato; una scacchiera svuotata dopo una partita finita (una vittoria o
+  la scacchiera piena) avvia una nuova partita.
 
 ### `PhysicalAssistant` e `StableGridFilter`
 
 * **File**: [pefforza/cli/play_physical.py](../../pefforza/cli/play_physical.py)
 * **Responsabilità**: il percorso decisionale dell'assistente AR senza
-  camera (validare, riconoscere la fine partita, attendere l'avversario,
-  interrogare l'agente) e il filtro di `--watch` che emette una lettura solo
-  dopo che è rimasta identica per N frame.
+  camera (validare, riconoscere la fine partita - una vittoria o la
+  scacchiera piena - attendere l'avversario, interrogare l'agente; anche la
+  lettura che avvia una nuova partita viene analizzata, così un'IA che apre
+  riceve subito la sua mossa) e il filtro di `--watch` che emette una
+  lettura solo dopo che è rimasta identica per N frame.
 
 ### Motori di ricerca
 
