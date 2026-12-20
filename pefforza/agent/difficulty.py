@@ -233,15 +233,24 @@ DIFFICULTY_NAMES: tuple[str, ...] = (*DIFFICULTIES.keys(), "neural")
 DEFAULT_DIFFICULTY = "hard"
 
 
+class ModelUnavailableError(RuntimeError):
+    """The ``neural`` checkpoint could not be loaded and no fallback is allowed."""
+
+
 def build_opponent(
     name: str,
     seed: int | None = None,
     model_path: Path | None = None,
+    *,
+    strict: bool = False,
 ) -> Agent:
     """Return an agent callable for the requested difficulty.
 
     Falls back to the heuristic agent if ``neural`` is requested but the model
-    cannot be loaded — the game stays playable instead of crashing.
+    cannot be loaded — the game stays playable instead of crashing. With
+    ``strict`` (evaluation and the scorecard) it raises
+    :class:`ModelUnavailableError` instead: a measurement labelled ``neural``
+    must never grade the heuristic.
     """
     name = name.lower()
     if name in DIFFICULTIES:
@@ -249,19 +258,23 @@ def build_opponent(
 
     if name == "neural":
         path = Path(model_path or DEFAULT_MODEL_PATH)
+
+        def unavailable(reason: str) -> Agent:
+            if strict:
+                raise ModelUnavailableError(reason)
+            logger.warning("%s; using heuristic.", reason)
+            return heuristic_agent(seed=seed)
+
         try:
             from stable_baselines3 import PPO  # local import; optional dep
         except Exception as exc:  # pragma: no cover - optional dep
-            logger.warning("stable-baselines3 unavailable (%s); using heuristic.", exc)
-            return heuristic_agent(seed=seed)
+            return unavailable(f"stable-baselines3 unavailable ({exc})")
         if not path.exists():
-            logger.warning("Model not found at %s; using heuristic.", path)
-            return heuristic_agent(seed=seed)
+            return unavailable(f"Model not found at {path}")
         try:
             model = PPO.load(str(path))
         except Exception as exc:
-            logger.warning("Failed to load %s (%s); using heuristic.", path, exc)
-            return heuristic_agent(seed=seed)
+            return unavailable(f"Failed to load {path} ({exc})")
         return model_agent(model)
 
     raise ValueError(f"Unknown difficulty: {name!r}. Choose from {DIFFICULTY_NAMES}")
@@ -288,6 +301,7 @@ __all__ = [
     "HARD_BITBOARD_DEPTH",
     "IMPOSSIBLE_TIME_BUDGET",
     "MIN_SEARCH_BUDGET",
+    "ModelUnavailableError",
     "OPENING_PROBE_BUDGET",
     "bitboard_agent",
     "build_opponent",

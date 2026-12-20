@@ -158,7 +158,9 @@ when it joins a game in progress (for example on a physical board).
 `neural` plays from the network alone, without search. Head-to-head
 matches say little about it: every tier except `easy` and `medium` is
 deterministic and openings are not randomized, so a "100-game" match is two
-distinct games, one per color. It draws `hard` with both colors.
+distinct games, one per color. It draws `hard` with both colors
+(`python -m pefforza.agent.evaluate --difficulty neural --opponent hard
+--games 2`).
 
 #### Held-out positions
 
