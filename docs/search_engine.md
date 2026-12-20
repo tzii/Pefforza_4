@@ -59,6 +59,11 @@ minus `DEADLINE_MARGIN` (50 ms, at most a quarter of the budget), which
 covers the board conversion, the book lookup, the fallback choice, the
 compiled search checking its clock every 1024 nodes, and scheduler stalls.
 Whenever a proof fits the budget the move is game-theoretically optimal.
+With `strong=True` (`PerfectSolver.solve_root`, `ExactAgent`, `exact_agent`),
+once Phase 1 proves a win or that all safe moves lose, any remaining move
+budget is spent refining the move via bounded null-window searches to find
+the fastest win or slowest loss (still returning the proven move if the
+deadline expires).
 A drawing move counts as proven only once every other root move is refuted.
 On timeout a root move already proven to draw is played, but as
 `timeout_draw`, not as a proof: an unresolved move might have won, so the

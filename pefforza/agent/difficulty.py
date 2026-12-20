@@ -117,10 +117,13 @@ class ExactAgent:
         self,
         time_budget: float = IMPOSSIBLE_TIME_BUDGET,
         book: OpeningBook | None | Literal["default"] = "default",
+        *,
+        strong: bool = False,
     ) -> None:
         self.time_budget = time_budget
         self.solver = PerfectSolver(table_size_bits=21)
         self.book = default_book() if book == "default" else book
+        self.strong = strong
         self.last_decision: ExactDecision | None = None
 
     def __call__(self, board: Board, my_id: int, valid: list[int]) -> int:
@@ -142,7 +145,11 @@ class ExactAgent:
         # solver still gets a token budget: it answers at once with its
         # tactically-safe fallback, or a proof that needs no search.
         budget = max(min(budget, deadline - time.perf_counter()), MIN_SEARCH_BUDGET)
-        result = self.solver.solve_root(position, time_budget=budget)
+        result = (
+            self.solver.solve_root(position, time_budget=budget, strong=True)
+            if self.strong
+            else self.solver.solve_root(position, time_budget=budget)
+        )
         move = result.move if result.move in valid else valid[0]
         source: DecisionSource = "proven" if result.proven and move == result.move else "fallback"
         decided = self._decide(move, source, result.outcome, start)
@@ -168,6 +175,8 @@ def exact_agent(
     time_budget: float = IMPOSSIBLE_TIME_BUDGET,
     seed: int | None = None,
     book: OpeningBook | None | Literal["default"] = "default",
+    *,
+    strong: bool = False,
 ) -> Agent:
     """Exact agent - the ``impossible`` backend.
 
@@ -194,7 +203,7 @@ def exact_agent(
     persist across the whole game, so later moves reuse earlier proofs.
     Deterministic; ``seed`` is accepted for registry uniformity and ignored.
     """
-    return tactical_safety_net(ExactAgent(time_budget=time_budget, book=book))
+    return tactical_safety_net(ExactAgent(time_budget=time_budget, book=book, strong=strong))
 
 
 # The neural tier needs the model path at build time, so it's handled

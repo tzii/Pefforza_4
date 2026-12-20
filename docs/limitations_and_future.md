@@ -55,9 +55,13 @@ limits, the improvement roadmap, and a glossary of project terms.
    there one game-line position (`444443333147667773`, about 7 ms in C)
    needs 4.3 s on a Ryzen 5 5600X and is lost to the fallback, and 27 of
    the 1,000 held-out positions were lost on the CI runner.
-3. **Fastest win past the book**: the solver past ply 17 is weak (win /
-   draw / loss), so it always keeps a won game won but does not always pick
-   the quickest win (about 73% exactly optimal there).
+3. **Fastest win past the book**: by default the solver past ply 17 is weak
+   (win / draw / loss) so interactive latency stays in the millisecond
+   range, keeping every won game won (about 73% exactly optimal past the
+   book). Passing `strong=True` to `PerfectSolver.solve_root`, `ExactAgent`,
+   or `exact_agent` enables anytime strong refinement: after proving a win
+   or loss, any remaining move budget is used to find the fastest win or
+   slowest loss while always keeping the proven move on timeout.
 4. **Vision is tested on rendered scenes**: localization and lighting
    adaptation are verified on synthetic boards under perspective, clutter
    and dim light, but the repository has no real webcam photos yet (the
@@ -88,13 +92,13 @@ limits, the improvement roadmap, and a glossary of project terms.
 |:---|:---|:---|:---|:---|
 | **P1** | **Real webcam fixtures** | Regression-test vision on real lighting, glare and boards, not just rendered scenes. | `tests/fixtures/vision/` | Low |
 | **P2** | **Off-book coverage** | Add all positions up to ~ply 8 to the book so joining a game in progress is also perfect. | `scripts/build_opening_book.py`, `book.py` | Low |
-| **P2** | **Strong solving past the book** | Prefer the fastest win when it fits the budget. | `search/perfect.py` | Medium |
 | **P3** | **Perfect play in the browser** | Port the book lookup and solver to the website demo (TypeScript/WASM). | `website/` | Medium |
 | **P3** | **ONNX export** | Run the neural tier without PyTorch. | new export module | Medium |
 
-Done since the previous roadmap: continuous re-localization, automatic color
-calibration (lighting adaptation), automatic board-corner detection,
-solver-taught neural training, and an exact opening book.
+Done since the previous roadmap: strong solving past the book (`strong=True`),
+continuous re-localization, automatic color calibration (lighting
+adaptation), automatic board-corner detection, solver-taught neural
+training, and an exact opening book.
 
 ---
 
