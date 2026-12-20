@@ -36,10 +36,7 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME does not match pyproject version v$version"
             exit 1
           fi
-          if ! grep -q "^## \[$version\] - [0-9]" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no dated '## [$version] - YYYY-MM-DD' section"
-            exit 1
-          fi
+          python scripts/changelog_section.py "$version"
 
       - name: Build and check
         run: |
@@ -168,8 +165,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          awk -v v="$version" '
-            /^## / { if (found) exit; if (index($0, "## [" v "]") == 1) found = 1 }
-            found
-          ' CHANGELOG.md | tail -n +2 > notes.md
+          # The same exact-heading rule as the sdist job; fails on an empty section.
+          python3 scripts/changelog_section.py "$version" --out notes.md
           gh release create "$GITHUB_REF_NAME" dist/* --title "Pefforza $GITHUB_REF_NAME" --notes-file notes.md

@@ -108,3 +108,31 @@ def test_evaluate_cli_grades_a_positions_file(tmp_path, capsys):
     assert "Grading medium on 4 candidate_heldout.json positions" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         evaluate_main(["--oracle", "--oracle-set", "heldout", "--oracle-file", str(subset)])
+
+
+def test_evaluate_cli_plays_tier_against_tier(capsys):
+    """Review finding: `hard` could not be chosen as the opposing side."""
+    assert evaluate_main(["--difficulty", "medium", "--opponent", "hard", "--games", "2"]) == 0
+    assert "Evaluating medium vs hard over 2 games" in capsys.readouterr().out
+
+
+def test_evaluate_cli_refuses_neural_without_its_model(tmp_path, monkeypatch, capsys):
+    """Review finding: a missing checkpoint graded the heuristic as `neural`
+    and exited 0. Evaluation is strict; only gameplay falls back."""
+    import pefforza.agent.difficulty as difficulty_module
+
+    missing = tmp_path / "missing.zip"
+    args = ["--oracle", "--oracle-set", "heldout", "--oracle-stride", "1000"]
+    assert evaluate_main([*args, "--difficulty", "neural", "--model", str(missing)]) == 2
+    assert "Grading neural" not in capsys.readouterr().out
+    # The same for the bundled checkpoint as the opponent.
+    monkeypatch.setattr(difficulty_module, "DEFAULT_MODEL_PATH", missing)
+    assert evaluate_main(["--difficulty", "medium", "--opponent", "neural", "--games", "2"]) == 2
+
+
+def test_out_of_range_moves_are_never_graded_as_good():
+    """Review finding: scores[-1] graded column 7 for an agent answering -1."""
+    position = next(p for p in load_oracle_positions() if p.scores[-1] is not None)
+    for move in (-1, -7, COLS, 99):
+        assert not position.is_optimal(move)
+        assert not position.preserves_value(move)

@@ -94,9 +94,11 @@ ships.
 
 1. Move the `## [Unreleased]` entries into a new `## [X.Y.Z] - YYYY-MM-DD`
    section of `CHANGELOG.md` and set `version = "X.Y.Z"` in `pyproject.toml`.
-   The CI `Wheel smoke test` job fails until the version has a dated
-   section, and runs `twine check --strict` on the built distributions, so
-   every pull request already passes the checks the release will run.
+   The CI `Wheel smoke test` job fails until the version has a dated,
+   non-empty section (`python scripts/changelog_section.py X.Y.Z`, the same
+   check the release runs: an exact version and a real date), and runs
+   `twine check --strict` on the built distributions, so every pull request
+   already passes the checks the release will run.
 2. Merge to `main`, then tag the merge commit and push the tag:
    `git tag vX.Y.Z && git push origin vX.Y.Z`. If the date in the changelog
    is not the tag date, fix it first.

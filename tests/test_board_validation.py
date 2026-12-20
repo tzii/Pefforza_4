@@ -316,6 +316,21 @@ def test_cleared_board_after_game_over_starts_a_new_game():
     assert validator.accept(_from_moves([3])).ok
 
 
+# A legal 42-move game with no connect four (found by seeded random play).
+FULL_DRAW = [int(c) - 1 for c in "441365675334466335442232661515577771217122"]
+
+
+def test_cleared_board_after_a_draw_starts_a_new_game():
+    """Review finding: only wins were terminal, so clearing a drawn board
+    was rejected as "a token disappeared between reads"."""
+    validator = BoardStateValidator()
+    draw = _from_moves(FULL_DRAW)
+    assert draw.all()
+    assert validator.accept(draw).ok
+    result = validator.accept(empty_board())
+    assert result.ok and "new game" in result.reason
+
+
 def test_reset_forgets_history():
     validator = BoardStateValidator()
     assert validator.accept(_from_moves([3, 2, 4])).ok

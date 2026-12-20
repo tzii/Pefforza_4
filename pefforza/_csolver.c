@@ -368,6 +368,14 @@ Solver_init(SolverObject *self, PyObject *args, PyObject *kwds)
         return -1;
     }
     size_t size = (size_t)1 << size_bits;
+    /* On a 32-bit size_t, 2^29 keys of 8 bytes wrap to a 0-byte request:
+     * the allocation could succeed while index_mask still spans 2^29. */
+    if (size > SIZE_MAX / sizeof(uint64_t)) {
+        PyErr_Format(PyExc_OverflowError,
+                     "table_size_bits=%d is too large for this platform's address space",
+                     size_bits);
+        return -1;
+    }
     uint64_t *keys = (uint64_t *)PyMem_RawMalloc(size * sizeof(uint64_t));
     uint16_t *entries = (uint16_t *)PyMem_RawMalloc(size * sizeof(uint16_t));
     if (keys == NULL || entries == NULL) {

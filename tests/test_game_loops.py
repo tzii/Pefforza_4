@@ -168,6 +168,39 @@ def test_watchdog_accepts_taking_own_win_over_blocking():
     assert watchdog_diagnostic(board, 5, "easy") is not None
 
 
+def _env_board(sequence: str) -> np.ndarray:
+    """Env view (1 = human, moving first; 2 = AI) from one-based columns."""
+    from pefforza.rules import next_open_row
+
+    board = np.zeros((ROWS, COLS), dtype=np.int8)
+    for i, c in enumerate(sequence):
+        board[next_open_row(board, int(c) - 1), int(c) - 1] = 1 if i % 2 == 0 else 2
+    return board
+
+
+def test_watchdog_accepts_any_of_several_own_wins():
+    """Review finding: with two AI wins, the second one was flagged."""
+    from pefforza.agent.minimax import find_immediate_win
+    from pefforza.cli.play_gui import watchdog_diagnostic
+
+    board = _env_board("4474452525534622435")  # AI to move; wins at 2 and 5
+    valid = [c for c in range(COLS) if board[0, c] == 0]
+    assert find_immediate_win(board, 1, valid) is not None  # the human threatens
+    assert watchdog_diagnostic(board, 2, "easy") is None
+    assert watchdog_diagnostic(board, 5, "easy") is None
+
+
+def test_watchdog_accepts_blocking_either_half_of_a_double_threat():
+    from pefforza.cli.play_gui import watchdog_diagnostic
+
+    board = np.zeros((ROWS, COLS), dtype=np.int8)
+    board[ROWS - 1, 1:4] = 1  # human wins at column 0 or 4
+    board[ROWS - 2, 1:3] = 2
+    assert watchdog_diagnostic(board, 0, "easy") is None
+    assert watchdog_diagnostic(board, 4, "easy") is None
+    assert watchdog_diagnostic(board, 6, "easy") is not None
+
+
 def test_no_watchdog_without_a_threat():
     from pefforza.cli.play_gui import watchdog_diagnostic
 

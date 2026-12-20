@@ -95,7 +95,10 @@ posizione, a meno di simmetria speculare, sta sulle linee del book, nel
 training set della rete o nell'oracolo. `neural` viene valutato solo lì,
 perché la sua rete è stata addestrata su parte dell'oracolo. La CI esegue
 la scorecard su ogni pull request, la mostra accanto alla baseline
-versionata `benchmarks/scorecard.json` e fallisce a ogni regressione; le
+versionata `benchmarks/scorecard.json` e fallisce a ogni regressione,
+compreso ogni controllo che fallisce, nuovo o no, e un solo valore perso
+sulle linee di gioco dell'oracolo
+(`oracle.line.impossible.every_move_preserving`); le
 tabelle di forza, held-out e di verità esterna del README sono generate da
 quel file
 (`python -m pefforza.scorecard render README.md`). Regole e procedura di
