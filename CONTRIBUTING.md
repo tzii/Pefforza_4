@@ -51,7 +51,10 @@ the same node counts and values from each.
 The opening book, the oracle set, the neural-tier teacher data and the
 held-out set are built offline with Pascal Pons' native solver (AGPL-3.0,
 like this project); the build instructions are in
-`scripts/native_solver.py`. The scripts are seeded and deterministic:
+`scripts/native_solver.py`. The scripts are seeded and deterministic (the
+training step on a given platform and library versions; its archive is
+not byte-identical, and the bundled checkpoint predates the seeded initial
+weights, so retraining it gives a comparable, not identical, network):
 
 ```bash
 python scripts/build_opening_book.py --solver path/to/c4solver --max-ply 17

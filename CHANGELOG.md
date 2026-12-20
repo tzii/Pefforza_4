@@ -10,12 +10,23 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ### Added
 
+- `scripts/build_heldout_set.py --extra-training-keys` builds a comparison
+  set that is also disjoint from a candidate network's training set, and
+  `pefforza.agent.evaluate --oracle-file` grades on it, so a candidate and
+  the bundled network are compared on positions neither learned from. The
+  documented candidate workflow used to fail: the builder refused keys
+  that did not describe the bundled model.
 - `pefforza.agent.evaluate --opponent` takes the `hard`, `impossible` and
   `neural` tiers, so any two tiers can play head to head (for example
   `--difficulty neural --opponent hard --games 2`, two draws).
 
 ### Fixed
 
+- Distillation feeds its batches to the model's device: on a machine with
+  CUDA, SB3 puts the policy on the GPU and training failed on CPU tensors.
+- `python -m pefforza.agent.train --teacher ...` without `--seed` seeds the
+  initial weights too (seed 0); the seed used to be applied after the model
+  was built, so the documented command did not reproduce the network.
 - The CI and release checks for the version's CHANGELOG section match the
   heading exactly (`scripts/changelog_section.py`): the version is no longer
   a regular expression (`## [0x6x0] - 2` passed for 0.6.0), the date must be

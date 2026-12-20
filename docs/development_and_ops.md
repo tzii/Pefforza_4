@@ -151,21 +151,31 @@ yellow, the human red):
    (`scripts/build_teacher_set.py`), or reuse an existing `.npz`.
 2. Distill: `python -m pefforza.agent.train --teacher teacher.npz --epochs 12
    --out candidate.zip`; optionally fine-tune with PPO via `--init`.
-3. Compare on the held-out set and head to head before replacing
+   Without `--seed` the run uses seed 0, so the same command on the same
+   platform and library versions trains the same network (the saved
+   archive is not byte-identical).
+3. Compare on held-out positions and head to head before replacing
    `pefforza/agent/models/notebook_model.zip` (not on the oracle: the
-   bundled network was trained on part of it):
+   bundled network was trained on part of it). The bundled held-out set is
+   disjoint from the bundled network's training set only; if the candidate
+   learned from other teacher data, build a separate comparison set that is
+   also disjoint from the candidate's, and grade both networks on it.
+   The bundled files stay untouched:
    ```bash
-   python -m pefforza.agent.evaluate --oracle --oracle-set heldout --model candidate.zip
+   python scripts/build_training_keys.py --teacher teacher.npz \
+       --model candidate.zip --out candidate_keys.xz
+   python scripts/build_heldout_set.py --solver path/to/c4solver \
+       --extra-training-keys candidate_keys.xz --out candidate_heldout.json
+   python -m pefforza.agent.evaluate --oracle --oracle-file candidate_heldout.json --model candidate.zip
+   python -m pefforza.agent.evaluate --oracle --oracle-file candidate_heldout.json --difficulty neural
    python -m pefforza.agent.evaluate --model candidate.zip --opponent model \
        --opponent-model pefforza/agent/models/notebook_model.zip --games 200
    ```
-   The held-out set is disjoint from the bundled network's training set
-   only. If the candidate learned from other teacher data, some held-out
-   positions may be in it: regenerate the training keys
-   (`python scripts/build_training_keys.py --teacher teacher.npz --model candidate.zip`)
-   and the held-out set (`scripts/build_heldout_set.py`) before trusting its
-   score. After the replacement, `tests/test_heldout.py` fails until both
-   are rebuilt for the new model.
+4. After replacing the checkpoint, rebuild the bundled training keys
+   (`python scripts/build_training_keys.py --teacher teacher.npz`) and the
+   bundled held-out set (`scripts/build_heldout_set.py`):
+   `tests/test_heldout.py` and the scorecard fail until both describe the
+   new model.
 
 ### Real webcam regression photos
 

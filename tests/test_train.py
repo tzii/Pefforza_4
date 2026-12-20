@@ -156,3 +156,49 @@ def test_cli_distillation(tmp_path, monkeypatch):
     out = tmp_path / "out.zip"
     main(["--teacher", str(data), "--epochs", "1", "--out", str(out), "--seed", "1"])
     assert out.exists()
+
+
+def test_cli_distillation_is_reproducible_without_a_seed(tmp_path, monkeypatch):
+    """Review finding: without --seed the initial weights were random (the
+    seed was applied after the model was built), so the documented command
+    did not reproduce the network."""
+    from stable_baselines3 import PPO
+
+    import pefforza.agent.train as train_module
+
+    boards, scores = _synthetic_teacher(64)
+    data = tmp_path / "teacher.npz"
+    np.savez(data, boards=boards, scores=scores)
+    seeds: list[int | None] = []
+
+    def tiny(seed=None):
+        seeds.append(seed)
+        return make_model(seed=seed, **TINY)
+
+    monkeypatch.setattr(train_module, "make_model", tiny)
+    outs = [tmp_path / "a.zip", tmp_path / "b.zip"]
+    for out in outs:
+        main(["--teacher", str(data), "--epochs", "1", "--out", str(out)])
+    assert seeds == [0, 0]
+    first, second = (PPO.load(str(out)).policy.state_dict() for out in outs)
+    assert all(torch.equal(first[name], second[name]) for name in first)
+
+
+def test_distillation_feeds_batches_to_the_model_device(monkeypatch):
+    """Review finding: on a CUDA machine SB3 puts the policy on the GPU but
+    the batches stayed on the CPU. Every batch must reach the model's device
+    (checked by recording where the inputs go; CI has no GPU)."""
+    import pefforza.agent.train as train_module
+
+    model = make_model(seed=0, **TINY)
+    real = train_module._policy_outputs
+    devices: list[torch.device] = []
+
+    def spy(m, obs):
+        devices.append(obs.device)
+        return real(m, obs)
+
+    monkeypatch.setattr(train_module, "_policy_outputs", spy)
+    boards, scores = _synthetic_teacher(64)
+    distill(model, boards, scores, epochs=1, batch_size=32)
+    assert devices and all(d == model.device for d in devices)

@@ -93,6 +93,23 @@ def test_evaluate_cli_tier_match_and_bad_tier(capsys):
     assert evaluate_main(["--difficulty", "nope"]) == 2
 
 
+def test_evaluate_cli_grades_a_positions_file(tmp_path, capsys):
+    """A comparison set from build_heldout_set.py --out is graded with
+    --oracle-file (review finding: the candidate workflow had no way to)."""
+    import json
+
+    from pefforza.agent.oracle import DEFAULT_HELDOUT_PATH
+
+    data = json.loads(DEFAULT_HELDOUT_PATH.read_text(encoding="utf-8"))
+    data["positions"] = data["positions"][:4]
+    subset = tmp_path / "candidate_heldout.json"
+    subset.write_text(json.dumps(data), encoding="utf-8")
+    assert evaluate_main(["--oracle", "--difficulty", "medium", "--oracle-file", str(subset)]) == 0
+    assert "Grading medium on 4 candidate_heldout.json positions" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        evaluate_main(["--oracle", "--oracle-set", "heldout", "--oracle-file", str(subset)])
+
+
 def test_evaluate_cli_plays_tier_against_tier(capsys):
     """Review finding: `hard` could not be chosen as the opposing side."""
     assert evaluate_main(["--difficulty", "medium", "--opponent", "hard", "--games", "2"]) == 0
