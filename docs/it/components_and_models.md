@@ -65,6 +65,10 @@ ciascun blocco logico e le strutture dati che modellano il gioco.
   * `calibrate(cap, flip, auto=True)`: evidenzia la scacchiera trovata
     (INVIO conferma) oppure accetta quattro angoli cliccati in qualsiasi
     ordine; `set_corners()` calcola il warp.
+  * `relocalize(frame, min_shift_frac=0.08)`: riesegue `locate_board` e
+    aggiorna il warp quando la scacchiera o la camera si spostano oltre il
+    normale rumore statico, mantenendo la calibrazione in caso di
+    occlusione.
   * `classify_board_image(img)` / `cell_confidences(img)`: classificazione e
     rapporto di riempimento per cella, con il `ColorProfile` del detector.
   * `adapt_colors(img, grid)`: riadatta le bande di hue rosso/giallo e le

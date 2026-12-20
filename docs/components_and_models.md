@@ -67,6 +67,9 @@ game.
   * `calibrate(cap, flip, auto=True)`: outlines the detected board (ENTER
     accepts) or takes four clicked corners in any order; `set_corners()`
     computes the warp.
+  * `relocalize(frame, min_shift_frac=0.08)`: re-runs `locate_board` and
+    updates the warp when the board or camera moves beyond static jitter,
+    leaving calibration intact on occlusion.
   * `classify_board_image(img)` / `cell_confidences(img)`: per-cell
     classification and fill ratios, using the detector's `ColorProfile`.
   * `adapt_colors(img, grid)`: re-fits the red/yellow hue bands and S/V

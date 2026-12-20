@@ -59,6 +59,7 @@ Grid = Board
 AnalysisKind = Literal["rejected", "resynced", "game_over", "wait", "move"]
 
 DEFAULT_STABLE_FRAMES = 8
+DEFAULT_RELOCALIZE_INTERVAL = 15
 
 
 @dataclass(frozen=True)
@@ -222,6 +223,12 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=False,
         help="Announce recommendations with text-to-speech.",
     )
+    p.add_argument(
+        "--auto-relocalize",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Automatically re-locate the board when the camera or board moves (default: on).",
+    )
     p.add_argument("--seed", type=int, default=None)
     args = p.parse_args(argv)
     if args.stable_frames < 1:
@@ -292,6 +299,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Controls: {'' if args.watch else '[SPACE] analyze | '}[r] reset | [q] quit")
         last_recommendation: int | None = None
         game_over_message: str | None = None
+        frame_index = 0
 
         def analyze(grid: Grid, warped) -> None:
             result = assistant.analyze(grid)
@@ -352,12 +360,23 @@ def main(argv: list[str] | None = None) -> int:
                 game_over_message = None
                 print("Board tracking reset: the next analyzed state starts a new history.")
 
+            if (
+                args.auto_relocalize
+                and frame_index % DEFAULT_RELOCALIZE_INTERVAL == 0
+                and detector.relocalize(frame)
+            ):
+                stable.reset()
+                logger.info("Board moved; recalibrated automatically.")
+            frame_index += 1
+
             if args.watch:
                 grid, warped = detector.process_frame(frame)
                 settled = stable.update(grid)
                 if settled is not None:
                     analyze(settled, warped)
             elif key == ord(" "):
+                if args.auto_relocalize and detector.relocalize(frame):
+                    logger.info("Board moved; recalibrated automatically.")
                 grid, warped = detector.process_frame(frame)
                 if grid is None:
                     print("Could not process board; check calibration.")

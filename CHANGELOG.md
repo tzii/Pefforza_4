@@ -8,6 +8,13 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Added
+
+- Continuous board re-localization: `BoardDetector.relocalize()` detects
+  camera or board movement beyond static jitter and updates the warp
+  automatically while ignoring occluded frames; enabled by default in
+  `pefforza-physical` (`--auto-relocalize` / `--no-auto-relocalize`).
+
 ## [0.6.1] - 2026-12-20
 
 ### Added

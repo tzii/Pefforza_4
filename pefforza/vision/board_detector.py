@@ -89,6 +89,7 @@ class BoardDetector:
         self.colors = colors if colors is not None else ColorProfile()
 
         self.points: list[tuple[int, int]] = []
+        self.corners: NDArray[np.float32] | None = None
         self.matrix: NDArray[Any] | None = None
         # Set by calibrate(): True when the display feed is mirrored, which
         # reverses the left-to-right mapping between display and physical
@@ -110,6 +111,7 @@ class BoardDetector:
         """
         # Always start from a clean slate so re-calibration works.
         self.points = []
+        self.corners = None
         self.matrix = None
         self.flipped = flip
 
@@ -166,7 +168,27 @@ class BoardDetector:
             [[0, 0], [self.width, 0], [self.width, self.height], [0, self.height]],
             dtype=np.float32,
         )
+        self.corners = pts1
         self.matrix = cv2.getPerspectiveTransform(pts1, pts2)
+
+    def relocalize(self, frame: NDArray[Any], *, min_shift_frac: float = 0.08) -> bool:
+        """Re-locate the board in ``frame`` and update the warp if it moved.
+
+        Leaves the existing calibration untouched when the board is not
+        confidently found (e.g. a hand occluding the frame) or when the
+        detected corners shifted by less than ``min_shift_frac`` of a cell
+        width (static jitter). Returns True when the warp was updated.
+        """
+        detected = locate_board(frame)
+        if detected is None:
+            return False
+        if self.corners is not None:
+            pitch = float(np.linalg.norm(self.corners[1] - self.corners[0])) / self.cols
+            shift = float(np.linalg.norm(detected - self.corners, axis=1).max())
+            if pitch > 0 and shift < min_shift_frac * pitch:
+                return False
+        self.set_corners(detected)
+        return True
 
     def _click_event(self, event, x, y, flags, param) -> None:  # noqa: ARG002
         if event == cv2.EVENT_LBUTTONDOWN and len(self.points) < 4:
