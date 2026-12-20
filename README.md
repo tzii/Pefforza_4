@@ -134,7 +134,7 @@ positions (n = 183) come from two noisy players and are mostly off-book.
 | `medium` | 423/546 = 77.5% (73.8-80.8%) | 153/183 = 83.6% (77.6-88.3%) | 296/546 = 54.2% (50.0-58.3%) |
 | `easy` | 358/546 = 65.6% (61.5-69.4%) | 116/183 = 63.4% (56.2-70.0%) | 181/546 = 33.2% (29.3-37.2%) |
 
-Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `2ec1cbc3c2` on AMD EPYC 9V74 80-Core Processor (Linux, Python 3.12.16, GitHub Actions, compiled search core), 2026-12-13.
+Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `957dcdb458` on AMD EPYC 9V74 80-Core Processor (Linux, Python 3.12.16, GitHub Actions, compiled search core), 2026-12-13.
 
 On that machine, with a 3 s budget per move, 0 of its 546 game-line moves came from the budget fallback and 34 of its 183 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
 
@@ -186,7 +186,7 @@ network or its training set changes without the held-out set being rebuilt.
 
 *Critical* positions are those where at least one legal move loses the value.
 
-With a 3 s budget per move, 0 of `impossible`'s 1000 moves came from the budget fallback; its slowest move took 1.858 s and its p99 was 0.455 s (0.247-1.022). It lost the value in no position.
+With a 3 s budget per move, 0 of `impossible`'s 1000 moves came from the budget fallback; its slowest move took 1.858 s and its p99 was 0.452 s (0.245-1.024). It lost the value in no position.
 
 `impossible` kept the value in all 1,000 positions, which bounds its error rate below 3.0 in 1,000 (one-sided 95%).
 

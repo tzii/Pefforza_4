@@ -9,8 +9,8 @@ Rules, per metric kind:
   A different sample size means the dataset changed: shown, not judged.
 * ``count`` (lower is better) - deterministic counts may not grow; clock-
   dependent ones are judged on the same machine with a noise allowance.
-* ``seconds`` - a timing with a ``limit`` (the maximum move time, limited
-  by the move budget) fails above 110% of it, on any machine. A timing with
+* ``seconds`` - a timing with a ``limit`` (the maximum move time, bounded
+  by the move budget) fails above it, on any machine. A timing with
   a 95% interval (latency percentiles) is judged on the same machine only
   and fails above the baseline's upper bound. Other timings are not judged:
   two CI runs of the same code on the same CPU model differ by over 25% at
@@ -113,16 +113,13 @@ def _judge(base: Metric, head: Metric, same_machine: bool) -> tuple[str, str]:
     return NOT_JUDGED, f"unknown kind {kind!r}"
 
 
-# The maximum move time may exceed the budget by this factor: the search
-# notices the deadline between nodes, never exactly on it.
-LIMIT_SLACK = 1.10
-
-
 def _judge_seconds(base: Metric, head: Metric, same_machine: bool) -> tuple[str, str]:
     h = head["value"]
     limit = head.get("limit")
     if limit is not None:
-        if h > LIMIT_SLACK * limit:
+        # No allowance: the agent stops its search a margin before the budget
+        # (pefforza.agent.difficulty.DEADLINE_MARGIN), so the whole move fits.
+        if h > limit:
             return REGRESSION, f"above the {limit:g} s budget"
         return OK, f"within the {limit:g} s budget"
     if not same_machine:
