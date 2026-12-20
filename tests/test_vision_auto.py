@@ -278,3 +278,38 @@ def test_calibrate_manual_clicks_and_abort(monkeypatch):
     assert not BoardDetector().calibrate(_SceneCapture(frame), flip=True)
     _fake_window(monkeypatch, keys=[])
     assert not BoardDetector().calibrate(_SceneCapture(frame, frames=0))
+
+
+def test_relocalize_tracks_movement_and_ignores_jitter_or_occlusion():
+    grid = _sample_grid()
+    frontal, _ = _scene(grid, _QUADS["frontal"])
+    tilted, _ = _scene(grid, _QUADS["tilted"])
+
+    # Uncalibrated detector calibrates from scratch on a clean scene.
+    detector = BoardDetector()
+    assert detector.relocalize(frontal)
+    assert detector.corners is not None
+    detected, _ = detector.process_frame(frontal)
+    np.testing.assert_array_equal(detected, grid)
+
+    # Identical frame (no motion) does not churn the homography.
+    prev_matrix = detector.matrix.copy()
+    assert not detector.relocalize(frontal)
+    np.testing.assert_array_equal(detector.matrix, prev_matrix)
+
+    # Tiny jitter below the threshold is ignored.
+    jittered_quad = [[x + 2, y + 1] for x, y in _QUADS["frontal"]]
+    jittered, _ = _scene(grid, jittered_quad)
+    assert not detector.relocalize(jittered)
+    np.testing.assert_array_equal(detector.matrix, prev_matrix)
+
+    # Occluded or empty frame preserves the existing calibration.
+    empty_scene = np.full((480, 640, 3), (120, 125, 130), dtype=np.uint8)
+    assert not detector.relocalize(empty_scene)
+    np.testing.assert_array_equal(detector.matrix, prev_matrix)
+
+    # Genuine camera/board shift triggers recalibration and restores accuracy.
+    assert detector.relocalize(tilted)
+    assert not np.array_equal(detector.matrix, prev_matrix)
+    detected_tilted, _ = detector.process_frame(tilted)
+    np.testing.assert_array_equal(detected_tilted, grid)

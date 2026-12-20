@@ -190,8 +190,10 @@ def test_parse_args_watch_defaults_and_overrides():
     args = _parse_args(["--watch", "--voice", "--ai-color", "yellow", "--no-voice"])
     assert args.watch is True
     assert args.voice is False
+    assert args.auto_relocalize is True
     assert args.ai_color == "yellow"
     assert args.stable_frames >= 1
+    assert _parse_args(["--no-auto-relocalize"]).auto_relocalize is False
     with pytest.raises(SystemExit):
         _parse_args(["--stable-frames", "0"])
 
@@ -233,6 +235,8 @@ class _FakeDetector:
 
     readings: list[np.ndarray | None] = []
     adapted: list[np.ndarray] = []
+    relocalize_results: list[bool] = []
+    relocalize_calls: int = 0
 
     def __init__(self) -> None:
         self.matrix = np.eye(3)
@@ -240,6 +244,12 @@ class _FakeDetector:
 
     def calibrate(self, cap, flip: bool = False) -> bool:
         return True
+
+    def relocalize(self, frame) -> bool:
+        type(self).relocalize_calls += 1
+        if self.relocalize_results:
+            return self.relocalize_results.pop(0)
+        return False
 
     def process_frame(self, frame):
         grid = self.readings.pop(0) if self.readings else self._last
@@ -272,6 +282,8 @@ def _run_main(monkeypatch, argv, *, readings, keys, frames):
     _FakeDetector.readings = list(readings)
     _FakeDetector._last = None
     _FakeDetector.adapted = []
+    _FakeDetector.relocalize_results = []
+    _FakeDetector.relocalize_calls = 0
     monkeypatch.setattr(play_physical, "BoardDetector", _FakeDetector)
     monkeypatch.setenv("PEFFORZA_TTS_BACKEND", "null")
     rc = play_physical.main(argv)
@@ -292,6 +304,38 @@ def test_main_on_demand_space_recommends_physical_column(monkeypatch, capsys):
     # medium opens in the center: display column 3 -> physical column 4.
     assert "recommends physical column 4" in out
     assert "Board tracking reset" in out
+
+
+def test_main_auto_relocalize_flag_and_reset(monkeypatch):
+    from pefforza.cli import play_physical
+
+    # Disabled: relocalize is never called.
+    rc = _run_main(
+        monkeypatch,
+        ["--difficulty", "medium", "--ai-color", "red", "--no-auto-relocalize"],
+        readings=[_grid()],
+        keys=[ord(" "), ord("q")],
+        frames=5,
+    )
+    assert rc == 0
+    assert _FakeDetector.relocalize_calls == 0
+
+    # Enabled: periodic + SPACE checks run relocalize; True resets the watch filter.
+    capture = _FakeCapture(frames=4)
+    keys = iter([-1, -1, ord(" "), ord("q")])
+    monkeypatch.setattr(play_physical.cv2, "VideoCapture", lambda _idx: capture)
+    monkeypatch.setattr(play_physical.cv2, "waitKey", lambda _ms: next(keys, -1))
+    monkeypatch.setattr(play_physical.cv2, "imshow", lambda *_a: None)
+    monkeypatch.setattr(play_physical.cv2, "destroyAllWindows", lambda: None)
+    _FakeDetector.readings = [_grid()] * 4
+    _FakeDetector._last = None
+    _FakeDetector.adapted = []
+    _FakeDetector.relocalize_results = [True, True]
+    _FakeDetector.relocalize_calls = 0
+    monkeypatch.setattr(play_physical, "BoardDetector", _FakeDetector)
+    monkeypatch.setenv("PEFFORZA_TTS_BACKEND", "null")
+    assert play_physical.main(["--difficulty", "medium", "--ai-color", "red"]) == 0
+    assert _FakeDetector.relocalize_calls == 2
 
 
 def test_main_watch_mode_debounces_and_announces(monkeypatch, capsys):

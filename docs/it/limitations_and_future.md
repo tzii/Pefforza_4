@@ -76,9 +76,12 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    una cornice blu con almeno l'~85% dei fori visibili; occlusioni pesanti o
    un colore insolito della scacchiera richiedono la calibrazione manuale a
    quattro click.
-6. **Movimenti di camera o scacchiera**: la matrice prospettica è fissa dopo
-   la calibrazione; se la camera o la scacchiera si spostano, riavviare
-   l'assistente per ricalibrare.
+6. **Movimenti di camera o scacchiera**: la rilocalizzazione automatica
+   (`BoardDetector.relocalize`, attiva di default in `pefforza-physical`,
+   disattivabile con `--no-auto-relocalize`) rileva gli spostamenti e
+   aggiorna la matrice prospettica automaticamente quando la cornice blu è
+   visibile; scacchiere non blu o calibrate solo a mano richiedono comunque
+   un riavvio se spostate.
 7. **Il livello neurale è un'imitazione**: la CNN è distillata dalle
    etichette esatte del solver ed è molto più forte della vecchia policy
    PPO, ma non è perfetta (vedi il README per il suo punteggio sul set
@@ -96,15 +99,15 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
 | Priorità | Miglioramento | Perché | File | Rischio |
 |:---|:---|:---|:---|:---|
 | **P1** | **Foto reali della webcam nei test** | Verificare la visione su luce, riflessi e scacchiere reali, non solo su scene disegnate. | `tests/fixtures/vision/` | Basso |
-| **P1** | **Rilocalizzazione continua** | Rilevare i movimenti di camera/scacchiera e rieseguire `locate_board` automaticamente invece di riavviare. | `board_detector.py`, `play_physical.py` | Medio |
 | **P2** | **Copertura fuori book** | Aggiungere al book tutte le posizioni fino a ~ply 8, così anche entrare in una partita già iniziata è perfetto. | `scripts/build_opening_book.py`, `book.py` | Basso |
 | **P2** | **Soluzione forte oltre il book** | Preferire la vittoria più rapida quando rientra nel budget. | `search/perfect.py` | Medio |
 | **P3** | **Gioco perfetto nel browser** | Portare lookup del book e solver nella demo del sito (TypeScript/WASM). | `website/` | Medio |
 | **P3** | **Export ONNX** | Eseguire il livello neurale senza PyTorch. | nuovo modulo di export | Medio |
 
-Completati rispetto alla roadmap precedente: calibrazione automatica dei
-colori (adattamento alla luce), rilevamento automatico degli angoli della
-scacchiera, addestramento neurale guidato dal solver e opening book esatto.
+Completati rispetto alla roadmap precedente: rilocalizzazione continua,
+calibrazione automatica dei colori (adattamento alla luce), rilevamento
+automatico degli angoli della scacchiera, addestramento neurale guidato
+dal solver e opening book esatto.
 
 ---
 

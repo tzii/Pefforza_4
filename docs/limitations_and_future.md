@@ -66,9 +66,11 @@ limits, the improvement roadmap, and a glossary of project terms.
 5. **Localization assumptions**: automatic calibration expects a blue frame
    with at least ~85% of its holes visible; heavy occlusion or an unusual
    board color needs the manual four-click calibration.
-6. **Camera or board movement**: the perspective matrix is fixed after
-   calibration; if the camera or board moves, restart the assistant to
-   recalibrate.
+6. **Camera or board movement**: automatic re-localization
+   (`BoardDetector.relocalize`, enabled by default in `pefforza-physical`,
+   disable with `--no-auto-relocalize`) detects shifts and updates the
+   perspective matrix automatically whenever the blue frame is visible;
+   manual-only or non-blue boards still need a restart if moved.
 7. **Neural tier is an imitation**: the CNN is distilled from exact solver
    labels and is far stronger than the old PPO policy, but it is not perfect
    (see the README for its score on the held-out set) and is deliberately
@@ -85,15 +87,14 @@ limits, the improvement roadmap, and a glossary of project terms.
 | Priority | Improvement | Why | Files | Risk |
 |:---|:---|:---|:---|:---|
 | **P1** | **Real webcam fixtures** | Regression-test vision on real lighting, glare and boards, not just rendered scenes. | `tests/fixtures/vision/` | Low |
-| **P1** | **Continuous re-localization** | Detect camera/board movement and re-run `locate_board` automatically instead of requiring a restart. | `board_detector.py`, `play_physical.py` | Medium |
 | **P2** | **Off-book coverage** | Add all positions up to ~ply 8 to the book so joining a game in progress is also perfect. | `scripts/build_opening_book.py`, `book.py` | Low |
 | **P2** | **Strong solving past the book** | Prefer the fastest win when it fits the budget. | `search/perfect.py` | Medium |
 | **P3** | **Perfect play in the browser** | Port the book lookup and solver to the website demo (TypeScript/WASM). | `website/` | Medium |
 | **P3** | **ONNX export** | Run the neural tier without PyTorch. | new export module | Medium |
 
-Done since the previous roadmap: automatic color calibration (lighting
-adaptation), automatic board-corner detection, solver-taught neural
-training, and an exact opening book.
+Done since the previous roadmap: continuous re-localization, automatic color
+calibration (lighting adaptation), automatic board-corner detection,
+solver-taught neural training, and an exact opening book.
 
 ---
 
