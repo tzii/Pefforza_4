@@ -94,7 +94,9 @@ class ExactDecision:
 
     ``source`` is ``book`` (opening-book lookup), ``proven`` (the solver
     finished a proof: ``outcome`` says which) or ``fallback`` (the budget
-    expired before any proof; the move only avoids an immediate loss).
+    expired before the proof; ``outcome`` ``timeout_draw`` means the move is
+    proven to draw at least, ``fallback`` that it only avoids an immediate
+    loss).
     """
 
     move: int
@@ -147,10 +149,12 @@ class ExactAgent:
         if source == "fallback":
             # Every unfinished proof is visible in the log, not only in the scorecard.
             logger.info(
-                "impossible: no proof within %.2f s at ply %d; playing the tactically-safe "
-                "fallback, column %d",
+                "impossible: no proof within %.2f s at ply %d; playing %s, column %d",
                 budget,
                 position.moves,
+                "a move proven to draw at least"
+                if result.outcome == "timeout_draw" and move == result.move
+                else "the tactically-safe fallback",
                 move + 1,
             )
         return decided

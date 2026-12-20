@@ -59,7 +59,11 @@ minus `DEADLINE_MARGIN` (50 ms, at most a quarter of the budget), which
 covers the board conversion, the book lookup, the fallback choice, the
 compiled search checking its clock every 1024 nodes, and scheduler stalls.
 Whenever a proof fits the budget the move is game-theoretically optimal.
-On timeout the fallback is the first *not yet refuted* root move - a move
+A drawing move counts as proven only once every other root move is refuted.
+On timeout a root move already proven to draw is played, but as
+`timeout_draw`, not as a proof: an unresolved move might have won, so the
+scorecard counts it as an unfinished proof. Without one, the fallback is
+the first *not yet refuted* root move - a move
 already proven losing is never returned while an unresolved one exists -
 and the fallback is *tactically safe*: it avoids an immediate loss whenever
 an avoiding move exists. That is a one-ply guarantee, not a game-theoretic

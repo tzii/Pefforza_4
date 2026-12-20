@@ -209,16 +209,69 @@ def test_refuted_then_timeout_returns_first_unresolved():
 def test_timeout_prefers_proven_draw_over_unresolved():
     """Every root move is a proven draw except the last one searched, which
     times out: the proven draw found before the deadline must be returned
-    rather than the unresolved survivor."""
+    rather than the unresolved survivor - but not as a proof of the game
+    value, because the survivor might win (review finding: the scorecard
+    counted such moves as proven)."""
     pos = next(p for p in _quiet_positions() if len(_root_order(p)) >= 3)
     order = _root_order(pos)
     assert len(order) >= 3
     survivor = order[-1]
     script: dict[int, int | str] = {col: ("timeout" if col == survivor else 0) for col in order}
     result = _ScriptedRootSolver(pos, script).solve_root(pos, time_budget=1.0)
+    assert result.outcome == "timeout_draw"
+    assert not result.proven
+    assert result.move != survivor
+
+
+def test_draw_is_proven_once_every_other_root_move_is_refuted():
+    pos = next(p for p in _quiet_positions() if len(_root_order(p)) >= 3)
+    order = _root_order(pos)
+    script: dict[int, int | str] = {col: (0 if i == 1 else 1) for i, col in enumerate(order)}
+    result = _ScriptedRootSolver(pos, script).solve_root(pos, time_budget=1.0)
     assert result.outcome == "proven_draw"
     assert result.proven
-    assert result.move != survivor
+    assert result.move == order[1]
+
+
+# The review's reproduction: a held-out position where the side to move wins
+# (columns 1 and 2, one-based) and column 3 draws. The draw proof is cheap and
+# the win proofs are not, so under a tiny budget the old code returned the
+# draw as "proven_draw".
+WIN_WITH_CHEAP_DRAW = "1444463654455355512"
+
+
+def test_timeout_draw_in_a_won_position_is_not_reported_as_proven():
+    pos = _from_moves(WIN_WITH_CHEAP_DRAW)
+    scores = PerfectSolver(table_size_bits=21).analyze(pos, weak=True)
+    assert max(scores.values()) == 1 and scores[2] == 0
+    assert _root_order(pos)[0] == 2  # the draw is searched first
+    # Scripted, not timed: each child reports its true value (from the
+    # child's side), except the winning moves, whose proofs time out.
+    script: dict[int, int | str] = {
+        col: "timeout" if score > 0 else -score for col, score in scores.items()
+    }
+    result = _ScriptedRootSolver(pos, script).solve_root(pos, time_budget=1.0)
+    assert (result.move, result.outcome, result.proven) == (2, "timeout_draw", False)
+
+
+def test_exact_agent_logs_and_counts_a_timeout_draw(monkeypatch, caplog):
+    import logging
+
+    from pefforza.agent.search import RootResult
+
+    caplog.set_level(logging.INFO, logger="pefforza.agent.difficulty")
+    agent = ExactAgent(time_budget=1.0, book=None)
+    monkeypatch.setattr(
+        agent.solver,
+        "solve_root",
+        lambda position, *, time_budget: RootResult(2, "timeout_draw", False, 10, 0.5),
+    )
+    pos = _from_moves(WIN_WITH_CHEAP_DRAW)
+    assert agent(pos.to_board(), pos.to_move, list(range(COLS))) == 2
+    assert agent.last_decision is not None
+    assert (agent.last_decision.source, agent.last_decision.outcome) == ("fallback", "timeout_draw")
+    (record,) = caplog.records
+    assert "playing a move proven to draw at least, column 3" in record.getMessage()
 
 
 # ------------------------------------------------------------- tier wiring

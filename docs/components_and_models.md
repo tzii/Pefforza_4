@@ -168,7 +168,9 @@ of the mover's stones left in hand, `s < 0` loss, `None` full column);
 
 `RootResult(move, outcome, proven, nodes, elapsed)` reports the exact
 solver's choice and whether it carries a proof (`win_now`, `proven_win`,
-`proven_draw`, `all_lost`) or is the timeout `fallback`.
+`proven_draw`, `all_lost`) or the budget expired first: `timeout_draw` (a
+move proven to draw at least, while another might still win) or
+`fallback`.
 `SearchResult(column, score, depth, nodes, elapsed)` profiles the matrix
 baseline search.
 
