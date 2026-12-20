@@ -94,8 +94,11 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    che la rete ha davvero imparato. Non viene valutata sull'oracolo, su una
    parte del quale è stata addestrata: il set held-out non ha posizioni in
    comune con il suo insieme di addestramento.
-8. **Avvio del modello**: importare Stable-Baselines3/PyTorch per il livello
-   `neural` aggiunge circa 1-2 s all'avvio.
+8. **Avvio del modello**: importare Stable-Baselines3/PyTorch per un
+   checkpoint `.zip` del livello `neural` aggiunge circa 1-2 s all'avvio.
+   Esportare il checkpoint con `python -m pefforza.agent.onnx_export` e
+   passare `--model ...onnx` (con l'extra opzionale `onnx`) esegue
+   l'inferenza tramite `onnxruntime` senza importare PyTorch.
 
 ---
 
@@ -105,9 +108,9 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
 |:---|:---|:---|:---|:---|
 | **P1** | **Foto reali della webcam nei test** | Verificare la visione su luce, riflessi e scacchiere reali, non solo su scene disegnate. | `tests/fixtures/vision/` | Basso |
 | **P2** | **Copertura fuori book** | Aggiungere al book tutte le posizioni fino a ~ply 8, così anche entrare in una partita già iniziata è perfetto. | `scripts/build_opening_book.py`, `book.py` | Basso |
-| **P3** | **Export ONNX** | Eseguire il livello neurale senza PyTorch. | nuovo modulo di export | Medio |
 
-Completati rispetto alla roadmap precedente: gioco perfetto nel browser
+Completati rispetto alla roadmap precedente: export ONNX e inferenza neurale
+senza PyTorch (`pefforza.agent.onnx_export`), gioco perfetto nel browser
 (opening book e bitboard solver in `website/`), soluzione forte oltre il
 book (`strong=True`), rilocalizzazione continua, calibrazione automatica
 dei colori (adattamento alla luce), rilevamento automatico degli angoli

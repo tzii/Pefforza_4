@@ -274,12 +274,21 @@ def build_opponent(
             logger.warning("%s; using heuristic.", reason)
             return heuristic_agent(seed=seed)
 
+        if not path.exists():
+            return unavailable(f"Model not found at {path}")
+
+        if path.suffix.lower() == ".onnx":
+            from pefforza.agent.onnx_export import onnx_agent
+
+            try:
+                return onnx_agent(path)
+            except Exception as exc:
+                return unavailable(f"Failed to load ONNX model {path} ({exc})")
+
         try:
             from stable_baselines3 import PPO  # local import; optional dep
         except Exception as exc:  # pragma: no cover - optional dep
             return unavailable(f"stable-baselines3 unavailable ({exc})")
-        if not path.exists():
-            return unavailable(f"Model not found at {path}")
         try:
             model = PPO.load(str(path))
         except Exception as exc:

@@ -81,8 +81,11 @@ limits, the improvement roadmap, and a glossary of project terms.
    not wrapped by the tactical safety net, so it shows what the network
    itself learned. It is not graded on the oracle, part of which it was
    trained on: the held-out set shares no position with its training set.
-8. **Model start-up**: importing Stable-Baselines3/PyTorch for the `neural`
-   tier adds about 1-2 s at start.
+8. **Model start-up**: importing Stable-Baselines3/PyTorch for a `.zip`
+   `neural` checkpoint adds about 1-2 s at start. Exporting the checkpoint
+   with `python -m pefforza.agent.onnx_export` and passing `--model ...onnx`
+   (with the optional `onnx` extra installed) runs inference through
+   `onnxruntime` without importing PyTorch.
 
 ---
 
@@ -92,10 +95,10 @@ limits, the improvement roadmap, and a glossary of project terms.
 |:---|:---|:---|:---|:---|
 | **P1** | **Real webcam fixtures** | Regression-test vision on real lighting, glare and boards, not just rendered scenes. | `tests/fixtures/vision/` | Low |
 | **P2** | **Off-book coverage** | Add all positions up to ~ply 8 to the book so joining a game in progress is also perfect. | `scripts/build_opening_book.py`, `book.py` | Low |
-| **P3** | **ONNX export** | Run the neural tier without PyTorch. | new export module | Medium |
 
-Done since the previous roadmap: perfect play in the browser (`website/`
-opening book + bitboard solver), strong solving past the book
+Done since the previous roadmap: ONNX export and PyTorch-free neural
+inference (`pefforza.agent.onnx_export`), perfect play in the browser
+(`website/` opening book + bitboard solver), strong solving past the book
 (`strong=True`), continuous re-localization, automatic color calibration
 (lighting adaptation), automatic board-corner detection, solver-taught
 neural training, and an exact opening book.
