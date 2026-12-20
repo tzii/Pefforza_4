@@ -53,6 +53,13 @@ NATIVE_SOLVER = {
 ORACLE_TIERS = ("impossible", "hard", "medium", "easy")
 SOURCES = ("line", "random")
 
+# Populations on which the tier must keep the game value on every move
+# (AGENTS.md: changes to the search or the book keep `impossible` at 100% on
+# the oracle's game lines). Each gets a check, which compare judges on any
+# machine and whatever the clock did; the rate alone is not judged across
+# machines once a move depended on the clock.
+EVERY_MOVE_PRESERVING = ("oracle.line.impossible",)
+
 # Metrics this scorecard no longer produces, by name prefix, and why. Compare
 # reports their disappearance as "retired" with the reason, not as a
 # regression; removing any other metric still fails.
@@ -263,6 +270,14 @@ def _graded_metrics(
         ),
         f"{prefix}.misses": {"kind": "info", "value": graded.misses()},
     }
+    if prefix in EVERY_MOVE_PRESERVING:
+        kept = sum(m.preserving for m in graded.moves)
+        metrics[f"{prefix}.every_move_preserving"] = {
+            "kind": "check",
+            "value": graded.n > 0 and kept == graded.n,
+            "k": kept,
+            "n": graded.n,
+        }
     if tier == "impossible":
         metrics[f"{prefix}.unfinished_proofs"] = {
             "kind": "count",
@@ -347,6 +362,7 @@ def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
 
 
 __all__ = [
+    "EVERY_MOVE_PRESERVING",
     "NATIVE_SOLVER",
     "ORACLE_TIERS",
     "PROFILES",

@@ -48,7 +48,8 @@ sono nel `PATH`; gli script nella root funzionano da un checkout dei sorgenti.
 | `SDL_VIDEODRIVER` | Variabile d'ambiente | default di piattaforma | `dummy` esegue Pygame senza finestra (usato dai test). |
 | `ROWS`, `COLS`, `WIN_LENGTH` | [constants.py](../../pefforza/constants.py) | `6`, `7`, `4` | Geometria del tabellone; solo da codice. |
 | `DEFAULT_MODEL_PATH` | [constants.py](../../pefforza/constants.py) | `pefforza/agent/models/notebook_model.zip` | Checkpoint neurale incluso. |
-| `IMPOSSIBLE_TIME_BUDGET` | [difficulty.py](../../pefforza/agent/difficulty.py) | `3.0` s | Budget del solver oltre l'opening book. |
+| `IMPOSSIBLE_TIME_BUDGET` | [difficulty.py](../../pefforza/agent/difficulty.py) | `3.0` s | Tempo massimo di una mossa di `impossible` oltre l'opening book, misurato sull'intera mossa. |
+| `DEADLINE_MARGIN` | [difficulty.py](../../pefforza/agent/difficulty.py) | `0.05` s | Quanto prima della fine del budget si ferma la ricerca della dimostrazione (al massimo un quarto del budget), così l'intera mossa vi rientra. |
 | `HARD_BITBOARD_DEPTH` | [difficulty.py](../../pefforza/agent/difficulty.py) | `8` | Profondità di ricerca del livello `hard`. |
 | `DEFAULT_BOOK_PATH` | [search/book.py](../../pefforza/agent/search/book.py) | `pefforza/agent/data/opening_book.xz` | Book mancante o corrotto: warning e ripiego sulla ricerca. |
 | `ColorProfile` | [board_detector.py](../../pefforza/vision/board_detector.py) | bande HSV per luce da interni | Soglie per detector; adattate durante il gioco. |

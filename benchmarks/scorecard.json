@@ -6,7 +6,7 @@
     "impossible_time_budget": 3.0,
     "pefforza_version": "0.6.0",
     "git": {
-      "sha": "03c87afd2cfbd04ca7fff46d41fb4829133bc0eb",
+      "sha": "957dcdb458ddceaf9885463f2b322e1cb95552c8",
       "dirty": false
     },
     "machine": {
@@ -19,8 +19,8 @@
       "ci": true,
       "fingerprint": "Linux|AMD EPYC 9V74 80-Core Processor|4|py3.12"
     },
-    "started_utc": "2026-12-13T12:10:03+00:00",
-    "duration_seconds": 582.4,
+    "started_utc": "2026-12-13T11:49:53+00:00",
+    "duration_seconds": 579.3,
     "solver_backend": "c",
     "native_solver": {
       "repository": "https://github.com/PascalPons/connect4",
@@ -133,12 +133,12 @@
     },
     "oracle.line.impossible.latency_p50": {
       "kind": "seconds",
-      "value": 0.0005,
+      "value": 0.0006,
       "better": "lower",
       "deterministic": false,
       "ci95": [
         0.0005,
-        0.0005
+        0.0006
       ]
     },
     "oracle.line.impossible.latency_p95": {
@@ -157,13 +157,13 @@
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.0014,
-        0.0084
+        0.0015,
+        0.0085
       ]
     },
     "oracle.line.impossible.latency_max": {
       "kind": "seconds",
-      "value": 0.0084,
+      "value": 0.0085,
       "better": "lower",
       "deterministic": false,
       "limit": 3.0
@@ -194,12 +194,12 @@
     },
     "oracle.random.impossible.exactly_optimal": {
       "kind": "rate",
-      "k": 149,
+      "k": 147,
       "n": 183,
-      "value": 0.814208,
+      "value": 0.803279,
       "ci95": [
-        0.751606,
-        0.863889
+        0.739704,
+        0.854383
       ],
       "better": "higher",
       "deterministic": false
@@ -239,32 +239,32 @@
       "deterministic": false,
       "ci95": [
         0.0009,
-        0.0044
+        0.0039
       ]
     },
     "oracle.random.impossible.latency_p95": {
       "kind": "seconds",
-      "value": 3.0008,
+      "value": 2.9508,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        3.0007,
-        3.0009
+        2.9507,
+        2.9508
       ]
     },
     "oracle.random.impossible.latency_p99": {
       "kind": "seconds",
-      "value": 3.001,
+      "value": 2.9509,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        3.0009,
+        2.9508,
         null
       ]
     },
     "oracle.random.impossible.latency_max": {
       "kind": "seconds",
-      "value": 3.001,
+      "value": 2.9511,
       "better": "lower",
       "deterministic": false,
       "limit": 3.0
@@ -1169,13 +1169,13 @@
     },
     "pons.L2_R2.mean_seconds": {
       "kind": "seconds",
-      "value": 0.0088,
+      "value": 0.0087,
       "better": "lower",
       "deterministic": false
     },
     "pons.L2_R2.max_seconds": {
       "kind": "seconds",
-      "value": 0.1811,
+      "value": 0.1794,
       "better": "lower",
       "deterministic": false
     },
@@ -1221,7 +1221,7 @@
     },
     "pons.L1_R1.max_seconds": {
       "kind": "seconds",
-      "value": 0.0169,
+      "value": 0.0167,
       "better": "lower",
       "deterministic": false
     },
@@ -1260,7 +1260,7 @@
     },
     "pons.L1_R2.mean_seconds": {
       "kind": "seconds",
-      "value": 0.4976,
+      "value": 0.4944,
       "better": "lower",
       "deterministic": false
     },
@@ -1450,27 +1450,27 @@
     },
     "heldout.impossible.latency_p95": {
       "kind": "seconds",
-      "value": 0.0704,
+      "value": 0.072,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.0468,
-        0.1099
+        0.047,
+        0.1106
       ]
     },
     "heldout.impossible.latency_p99": {
       "kind": "seconds",
-      "value": 0.4529,
+      "value": 0.4523,
       "better": "lower",
       "deterministic": false,
       "ci95": [
-        0.2454,
-        1.0203
+        0.245,
+        1.0236
       ]
     },
     "heldout.impossible.latency_max": {
       "kind": "seconds",
-      "value": 1.8541,
+      "value": 1.8577,
       "better": "lower",
       "deterministic": false,
       "limit": 3.0
