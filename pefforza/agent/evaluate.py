@@ -206,7 +206,18 @@ def evaluate(
 
 
 # -------------------------------------------------------------------- CLI
-OPPONENT_CHOICES = ("random", "heuristic", "minimax", "self", "model")
+# The last three are difficulty tiers (``neural``: the bundled checkpoint), so
+# tiers can be compared head to head.
+OPPONENT_CHOICES = (
+    "random",
+    "heuristic",
+    "minimax",
+    "self",
+    "model",
+    "hard",
+    "impossible",
+    "neural",
+)
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -229,7 +240,8 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         choices=OPPONENT_CHOICES,
         default="heuristic",
         help="Baseline to play against. 'self' = the evaluated agent itself, "
-        "'model' = a second checkpoint via --opponent-model.",
+        "'model' = a second checkpoint via --opponent-model; 'hard', 'impossible' "
+        "and 'neural' (the bundled checkpoint) are difficulty tiers.",
     )
     p.add_argument(
         "--opponent-model", type=Path, default=None, help="Required when --opponent=model."
@@ -255,6 +267,13 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "which is disjoint from the opening book's lines and the neural training set.",
     )
     p.add_argument(
+        "--oracle-file",
+        type=Path,
+        default=None,
+        help="--oracle only: grade on this positions file (oracle or held-out format) "
+        "instead, e.g. a comparison set from scripts/build_heldout_set.py --out.",
+    )
+    p.add_argument(
         "--oracle-source",
         choices=("all", "line", "random"),
         default="all",
@@ -272,6 +291,10 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         p.error("--oracle-stride must be at least 1")
     if args.oracle_set == "heldout" and args.oracle_source != "all":
         p.error("--oracle-source applies to the oracle set only")
+    if args.oracle_file is not None and (
+        args.oracle_set != "oracle" or args.oracle_source != "all"
+    ):
+        p.error("--oracle-file replaces --oracle-set and --oracle-source")
     return args
 
 
@@ -286,6 +309,14 @@ def _build_opponent(args: argparse.Namespace, primary: Agent) -> Agent | None:
         return minimax_agent(depth=args.minimax_depth, seed=args.seed)
     if args.opponent == "self":
         return primary
+    if args.opponent in ("hard", "impossible", "neural"):
+        from pefforza.agent.difficulty import ModelUnavailableError, build_opponent
+
+        try:
+            return build_opponent(args.opponent, seed=args.seed, strict=True)
+        except ModelUnavailableError as exc:
+            logger.error("Cannot build the %s opponent: %s.", args.opponent, exc)
+            return None
     if args.opponent == "model":
         if args.opponent_model is None or not args.opponent_model.exists():
             logger.error("--opponent=model requires --opponent-model pointing to a real file.")
@@ -298,14 +329,25 @@ def _build_opponent(args: argparse.Namespace, primary: Agent) -> Agent | None:
 
 def _build_agent(args: argparse.Namespace) -> tuple[Agent, str] | None:
     if args.difficulty is not None:
-        from pefforza.agent.difficulty import DIFFICULTY_NAMES, build_opponent
+        from pefforza.agent.difficulty import (
+            DIFFICULTY_NAMES,
+            ModelUnavailableError,
+            build_opponent,
+        )
 
         if args.difficulty not in DIFFICULTY_NAMES:
             logger.error(
                 "Unknown difficulty %r. Choose from %s.", args.difficulty, DIFFICULTY_NAMES
             )
             return None
-        agent = build_opponent(args.difficulty, seed=args.seed, model_path=args.model)
+        try:
+            # Strict: results labelled `neural` must come from the network.
+            agent = build_opponent(
+                args.difficulty, seed=args.seed, model_path=args.model, strict=True
+            )
+        except ModelUnavailableError as exc:
+            logger.error("Cannot evaluate %s: %s.", args.difficulty, exc)
+            return None
         return agent, args.difficulty
 
     if not args.model.exists():
@@ -332,7 +374,10 @@ def main(argv: list[str] | None = None) -> int:
             oracle_evaluate,
         )
 
-        if args.oracle_set == "heldout":
+        if args.oracle_file is not None:
+            positions = load_oracle_positions(args.oracle_file)
+            label = f"{args.oracle_file.name}"
+        elif args.oracle_set == "heldout":
             positions = load_oracle_positions(DEFAULT_HELDOUT_PATH)
             label = "held-out"
         else:

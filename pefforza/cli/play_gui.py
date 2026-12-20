@@ -21,7 +21,7 @@ from pefforza.agent.difficulty import (
 from pefforza.agent.minimax import find_immediate_win
 from pefforza.constants import COLS, DEFAULT_MODEL_PATH, ROWS
 from pefforza.envs.connect4_env import Connect4Env
-from pefforza.rules import available_columns, next_open_row
+from pefforza.rules import available_columns, check_winner, next_open_row
 
 logger = logging.getLogger(__name__)
 
@@ -184,21 +184,32 @@ def animate_drop(
     pygame.display.update()
 
 
+def _completes_four(board: np.ndarray, player: int, col: int) -> bool:
+    """Whether ``player`` dropping into ``col`` connects four."""
+    if col not in available_columns(board):
+        return False
+    after = board.copy()
+    after[next_open_row(after, col), col] = player
+    return check_winner(after) == player
+
+
 def watchdog_diagnostic(pre_board: np.ndarray, col: int, difficulty: str) -> str | None:
     """Explain an AI move that ignored a blockable threat, or return None.
 
     ``pre_board`` is the env view before the AI (player 2) moved. If the
-    human (player 1) had an immediate win, the AI must either block it or
-    take its own immediate win; anything else produces a copy-pasteable
-    diagnostic for ``watchdog.log``.
+    human (player 1) had an immediate win, the AI must either block one of
+    the human's winning columns or win at once itself; anything else
+    produces a copy-pasteable diagnostic for ``watchdog.log``. Every winning
+    column counts, not only the first one found: with two AI wins, or a
+    double threat it can only half block, the AI is not at fault.
     """
     valid = available_columns(pre_board)
     human_immediate_win = find_immediate_win(pre_board, 1, valid)
-    if human_immediate_win is None or col == human_immediate_win:
+    if human_immediate_win is None or _completes_four(pre_board, 1, col):
+        return None
+    if _completes_four(pre_board, 2, col):
         return None
     ai_immediate_win = find_immediate_win(pre_board, 2, valid)
-    if ai_immediate_win is not None and col == ai_immediate_win:
-        return None
     diag = "\n".join(
         "  " + " ".join("X" if v == 1 else "O" if v == 2 else "." for v in pre_board[r])
         for r in range(ROWS)

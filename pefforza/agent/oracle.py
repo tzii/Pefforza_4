@@ -73,12 +73,17 @@ class OraclePosition:
             heights[col] -= 1
         return board
 
+    def _score(self, move: int) -> int | None:
+        # An out-of-range column is an illegal move, never a Python index
+        # (scores[-1] would grade column 7).
+        return self.scores[move] if 0 <= move < len(self.scores) else None
+
     def is_optimal(self, move: int) -> bool:
-        score = self.scores[move]
+        score = self._score(move)
         return score is not None and score == self.best_score
 
     def preserves_value(self, move: int) -> bool:
-        score = self.scores[move]
+        score = self._score(move)
         return score is not None and _sign(score) == _sign(self.best_score)
 
 

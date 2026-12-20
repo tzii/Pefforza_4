@@ -51,7 +51,10 @@ the same node counts and values from each.
 The opening book, the oracle set, the neural-tier teacher data and the
 held-out set are built offline with Pascal Pons' native solver (AGPL-3.0,
 like this project); the build instructions are in
-`scripts/native_solver.py`. The scripts are seeded and deterministic:
+`scripts/native_solver.py`. The scripts are seeded and deterministic (the
+training step on a given platform and library versions; its archive is
+not byte-identical, and the bundled checkpoint predates the seeded initial
+weights, so retraining it gives a comparable, not identical, network):
 
 ```bash
 python scripts/build_opening_book.py --solver path/to/c4solver --max-ply 17
@@ -91,9 +94,11 @@ ships.
 
 1. Move the `## [Unreleased]` entries into a new `## [X.Y.Z] - YYYY-MM-DD`
    section of `CHANGELOG.md` and set `version = "X.Y.Z"` in `pyproject.toml`.
-   The CI `Wheel smoke test` job fails until the version has a dated
-   section, and runs `twine check --strict` on the built distributions, so
-   every pull request already passes the checks the release will run.
+   The CI `Wheel smoke test` job fails until the version has a dated,
+   non-empty section (`python scripts/changelog_section.py X.Y.Z`, the same
+   check the release runs: an exact version and a real date), and runs
+   `twine check --strict` on the built distributions, so every pull request
+   already passes the checks the release will run.
 2. Merge to `main`, then tag the merge commit and push the tag:
    `git tag vX.Y.Z && git push origin vX.Y.Z`. If the date in the changelog
    is not the tag date, fix it first.

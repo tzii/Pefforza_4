@@ -25,6 +25,7 @@ bundled data and the commit of the native solver that generated that data.
 | `....value_preserving_critical` | The same, only on positions where some legal move loses the value | same |
 | `....exactly_optimal` | Moves with the best exact score (fastest win, slowest loss) | same |
 | `....misses` | The positions where the tier lost the value | same |
+| `oracle.line.impossible.every_move_preserving` | Check: `impossible` kept the value on every game-line position (`k` of `n`) | same |
 | `oracle.*.impossible.unfinished_proofs` | Moves where no proof fit the time budget (the tactically-safe fallback) | - |
 | `oracle.*.impossible.decisions` | Moves by source: `book`, `proven`, `fallback`, `safety_net` | - |
 | `oracle.*.impossible.latency_p50/p95/p99/max` | Seconds per move | - |
@@ -96,7 +97,7 @@ CI runs the scorecard on every pull request and compares it with this file
 (`python -m pefforza.scorecard compare benchmarks/scorecard.json
 scorecard.json`, shown in the job summary). Any regression fails the job:
 
-- a check that fails;
+- a check that fails, also a new one or one measured with another profile;
 - a deterministic rate whose count drops (a run is deterministic when no move
   depended on the clock - no budget fallback);
 - a clock-dependent rate below the baseline's 95% interval, a clock-dependent
@@ -104,7 +105,9 @@ scorecard.json`, shown in the job summary). Any regression fails the job:
   baseline's 95% interval - judged only when both runs come from the same
   machine (OS, CPU model, core count, Python version) and the same search
   backend;
-- a maximum move time above 110% of the move budget, on any machine;
+- a maximum move time above the move budget, on any machine (the search
+  stops `DEADLINE_MARGIN`, 50 ms, before the budget ends, so the whole move
+  fits it);
 - a metric that disappears, unless the new scorecard declares it retired.
 
 A metric is retired only in code: `RETIRED` in `pefforza/scorecard/run.py`
@@ -131,8 +134,9 @@ Platinum 8573C), and `impossible`'s game-line result was 546/546 in two of
 them and 545/546 in the other two - once on the same CPU model as a
 546/546 run. So a clock-dependent metric is often *not judged*: only the deterministic ones -
 every other tier, every check, and `impossible` whenever no move fell back -
-are guaranteed a verdict on every pull request. That gap closes when
-`impossible`'s correctness stops depending on the clock.
+are guaranteed a verdict on every pull request. The game-line result has
+its own check, `oracle.line.impossible.every_move_preserving`, so a single
+lost value there fails on any machine, whatever the clock did.
 
 ## Updating the baseline
 

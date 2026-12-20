@@ -17,6 +17,15 @@ so no single game dominates. Games are played in parallel but every random
 choice is seeded per game and applied in game order, so the output depends
 only on the arguments.
 
+To compare a candidate network with the bundled one, build a separate set
+that is also disjoint from the candidate's training set, so neither model
+is graded on positions it learned from::
+
+    python scripts/build_training_keys.py --teacher candidate.npz \
+        --model candidate.zip --out candidate_keys.xz
+    python scripts/build_heldout_set.py --solver path/to/c4solver \
+        --extra-training-keys candidate_keys.xz --out candidate_heldout.json
+
 Usage::
 
     python scripts/build_heldout_set.py --solver path/to/c4solver
@@ -90,6 +99,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--per-game", type=int, default=2)
     p.add_argument("--seed", type=int, default=20261211)
     p.add_argument("--workers", type=int, default=max(1, (mp.cpu_count() or 2) - 1))
+    p.add_argument(
+        "--extra-training-keys",
+        type=Path,
+        action="append",
+        default=[],
+        help="Also exclude this training set (keys from build_training_keys.py --out), "
+        "e.g. a candidate model's; repeatable. Use with --out: the bundled set stays "
+        "disjoint from the bundled model only.",
+    )
     p.add_argument("--out", type=Path, default=DEFAULT_HELDOUT_PATH)
     args = p.parse_args(argv)
 
@@ -101,6 +119,9 @@ def main(argv: list[str] | None = None) -> int:
             "neural_training_keys.xz describes another model; regenerate it with "
             "scripts/build_training_keys.py first"
         )
+    extra = {path.name: load_keys(path) for path in args.extra_training_keys}
+    if extra and args.out.resolve() == Path(DEFAULT_HELDOUT_PATH).resolve():
+        p.error("--extra-training-keys builds a comparison set: write it elsewhere with --out")
     oracle = {BitPosition.from_moves(o.moves).canonical_key for o in load_oracle_positions()}
     chosen: set[int] = set()
     positions: list[dict] = []
@@ -112,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
         for reason, hit in (
             ("duplicate", key in chosen),
             ("oracle", key in oracle),
-            ("training", key in training),
+            ("training", key in training or any(key in keys for keys in extra.values())),
             ("book_line", on_book_line(pos, book)),
         ):
             if hit:
@@ -167,6 +188,11 @@ def main(argv: list[str] | None = None) -> int:
             "native_solver_commit": NATIVE_SOLVER_COMMIT,
         },
         "disjoint_from": sources,
+        # Further training sets (candidate models), by file name.
+        "also_disjoint_from": {
+            name: {"teacher_sha256": keys.source_sha256, "model_sha256": keys.model_sha256}
+            for name, keys in extra.items()
+        },
         "excluded_candidates": excluded,
         "positions": positions,
     }

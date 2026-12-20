@@ -157,22 +157,31 @@ giallo, l'umano il rosso):
 2. Distillare: `python -m pefforza.agent.train --teacher teacher.npz
    --epochs 12 --out candidato.zip`; opzionalmente fare fine-tuning con PPO
    tramite `--init`.
-3. Confrontarlo sul set held-out e in partite dirette prima di sostituire
-   `pefforza/agent/models/notebook_model.zip` (non sull'oracolo: la rete
-   inclusa è stata addestrata su una sua parte):
+   Senza `--seed` l'esecuzione usa il seed 0, quindi lo stesso comando
+   sulla stessa piattaforma e con le stesse versioni delle librerie addestra
+   la stessa rete (l'archivio salvato non è identico byte per byte).
+3. Confrontarlo su posizioni held-out e in partite dirette prima di
+   sostituire `pefforza/agent/models/notebook_model.zip` (non sull'oracolo:
+   la rete inclusa è stata addestrata su una sua parte). Il set held-out
+   incluso è disgiunto solo dall'insieme di addestramento della rete
+   inclusa; se il candidato ha imparato da altri dati teacher, costruire un
+   set di confronto separato, disgiunto anche da quello del candidato, e
+   valutare entrambe le reti su di esso. I file inclusi restano intatti:
    ```bash
-   python -m pefforza.agent.evaluate --oracle --oracle-set heldout --model candidato.zip
+   python scripts/build_training_keys.py --teacher teacher.npz \
+       --model candidato.zip --out chiavi_candidato.xz
+   python scripts/build_heldout_set.py --solver percorso/di/c4solver \
+       --extra-training-keys chiavi_candidato.xz --out heldout_candidato.json
+   python -m pefforza.agent.evaluate --oracle --oracle-file heldout_candidato.json --model candidato.zip
+   python -m pefforza.agent.evaluate --oracle --oracle-file heldout_candidato.json --difficulty neural
    python -m pefforza.agent.evaluate --model candidato.zip --opponent model \
        --opponent-model pefforza/agent/models/notebook_model.zip --games 200
    ```
-   Il set held-out è disgiunto solo dall'insieme di addestramento della rete
-   inclusa. Se il candidato ha imparato da altri dati teacher, alcune
-   posizioni held-out potrebbero esserci dentro: rigenerare le chiavi di
-   addestramento
-   (`python scripts/build_training_keys.py --teacher teacher.npz --model candidato.zip`)
-   e il set held-out (`scripts/build_heldout_set.py`) prima di fidarsi del
-   punteggio. Dopo la sostituzione, `tests/test_heldout.py` fallisce finché
-   entrambi non sono rigenerati per il nuovo modello.
+4. Dopo aver sostituito il checkpoint, rigenerare le chiavi di addestramento
+   incluse (`python scripts/build_training_keys.py --teacher teacher.npz`) e
+   il set held-out incluso (`scripts/build_heldout_set.py`):
+   `tests/test_heldout.py` e la scorecard falliscono finché entrambi non
+   descrivono il nuovo modello.
 
 ### Foto reali della webcam per i test di regressione
 

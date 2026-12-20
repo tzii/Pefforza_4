@@ -90,7 +90,9 @@ positions) is proven on every run to share no position, up to mirroring,
 with the book's lines, the network's training set or the oracle; `neural`
 is graded only there, because its network was trained on part of the
 oracle. CI runs the scorecard on every pull request, shows it next to the
-committed baseline `benchmarks/scorecard.json` and fails on any regression;
+committed baseline `benchmarks/scorecard.json` and fails on any regression,
+including any failing check, new or not, and a single lost value on the
+oracle's game lines (`oracle.line.impossible.every_move_preserving`);
 the README's strength, held-out and ground-truth tables are generated from that file
 (`python -m pefforza.scorecard render README.md`). Rules and the update
 procedure: [benchmarks/README.md](../benchmarks/README.md).
