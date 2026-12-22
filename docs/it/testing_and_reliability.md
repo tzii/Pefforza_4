@@ -65,8 +65,8 @@ ed esegue lo stesso controllo su ciascuna.
 ### Misurare il gioco perfetto
 
 Battere avversari più deboli dice poco su un giocatore quasi perfetto, quindi
-il livello `impossible` viene valutato contro un **oracolo esatto**: 729
-posizioni con il punteggio del solver nativo per ogni colonna
+il livello `impossible` viene valutato contro un **oracolo esatto**: 686
+posizioni distinte con il punteggio del solver nativo per ogni colonna
 (`pefforza/agent/data/oracle_positions.json`). Per ogni posizione la mossa
 dell'agente **conserva il valore** se mantiene l'esito teorico della partita
 ed è **esattamente ottimale** se ha anche il punteggio migliore (vittoria più

@@ -195,11 +195,12 @@ the oracle's positions from ply 22 on.
 
 ## Measuring perfect play: the exact oracle
 
-`pefforza/agent/data/oracle_positions.json` holds 729 positions with the
+`pefforza/agent/data/oracle_positions.json` holds 686 positions with the
 native solver's score for every column (`scripts/build_oracle_set.py`,
-seeded): 546 *line* positions from games where the graded side plays
+seeded): 507 *line* positions from games where the graded side plays
 perfectly (the book where it has an answer) and the opponent half perfectly,
-half randomly, and 183 *random* positions from two noisy players.
+half randomly, and 179 *random* positions from two noisy players. Each
+position appears once, up to mirroring and move order.
 
 ```bash
 python -m pefforza.agent.evaluate --oracle --difficulty impossible
@@ -213,7 +214,8 @@ python -m pefforza.agent.evaluate --oracle --difficulty impossible
 | plies 26-41 | 33 | 33 (100%) | 24 (72.7%) |
 | all | 546 | **545 (99.8%)** | 509 (93.2%) |
 
-Measured 2026-12-11 on a Ryzen 5 5600X (Windows 11, Python 3.13), on the
+Measured on the first version of the set, which held 43 repeated positions
+(546 line, 183 random), on 2026-12-11 on a Ryzen 5 5600X (Windows 11, Python 3.13), on the
 pure-Python search (the [compiled core](#compiled-search-core) proves the
 position below in about 7 ms; the README tables give its current figures).
 The one miss, `444443333147667773`, is a won position whose proof takes

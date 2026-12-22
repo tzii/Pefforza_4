@@ -30,7 +30,7 @@ bundled data and the commit of the native solver that generated that data.
 | `oracle.*.impossible.decisions` | Moves by source: `book`, `proven`, `fallback`, `safety_net` | - |
 | `oracle.*.impossible.latency_p50/p95/p99/max` | Seconds per move | - |
 | `oracle.neural_training_overlap` | Oracle positions, per population, that are in the network's training set (why `neural` is not graded on the oracle) | `neural_training_keys.xz` |
-| `heldout.disjoint` | No held-out position, up to mirroring, is on the book's lines, in the network's training set or in the oracle; and the set records the book, oracle, training set and model bundled now | - |
+| `heldout.disjoint` | No held-out position, up to mirroring, is on the book's lines, in the network's training set or in the oracle; and the set records the book, oracle, training set, its canonical keys and model bundled now | - |
 | `heldout.<tier>.value_preserving`, `_critical`, `exactly_optimal`, `misses` | As for the oracle, on the held-out set: every tier, all 3,000 positions (`impossible`: every 3rd); `impossible` also gets `unfinished_proofs`, `decisions` and latency | `pefforza/agent/data/heldout_positions.json`, labelled by the native solver |
 | `heldout.<tier>.sample` | Which positions the tier was graded on (`stride`, `of`) | - |
 | `tromp.positions_match_rules` | Pefforza's rules generate exactly the database's 67,557 positions (every legal 8-ply position with no win and no forced move, up to mirroring) | John Tromp's 8-ply database, UCI #26 |
@@ -124,15 +124,16 @@ order statistics whose ranks bound the percentile with 95% probability), so
 a slowdown must exceed what the baseline's own sample allows. A fixed
 tolerance does not work: two CI runs of the same engine code on the same
 CPU model (Intel Xeon Platinum 8573C) gave a game-line p99 of 0.308 s and
-0.391 s. With 546 moves, a p99 rests on about five of them. The interval
+0.391 s. With 507 moves, a p99 rests on about five of them. The interval
 says how little that pins down: its upper bound is the slowest move. With
-183 moves a p99 has no upper bound at all, and is shown but cannot fail.
+179 moves a p99 has no upper bound at all, and is shown but cannot fail.
 
 A changed sample size means the dataset changed: it is shown, not judged.
 
 `ubuntu-latest` is not one machine. Four runs with identical engine code
 landed on three CPU models (AMD EPYC 7763, AMD EPYC 9V74, Intel Xeon
-Platinum 8573C), and `impossible`'s game-line result was 546/546 in two of
+Platinum 8573C), and `impossible`'s game-line result (on the pure-Python search
+and the 546 positions of that time) was 546/546 in two of
 them and 545/546 in the other two - once on the same CPU model as a
 546/546 run. So a clock-dependent metric is often *not judged*: only the deterministic ones -
 every other tier, every check, and `impossible` whenever no move fell back -

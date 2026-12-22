@@ -35,12 +35,18 @@ from pefforza.agent.oracle import (
 from pefforza.agent.search.bitboard import BitPosition
 from pefforza.agent.search.book import DEFAULT_BOOK_PATH, OpeningBook, default_book
 from pefforza.constants import DEFAULT_MODEL_PATH
-from pefforza.scorecard.leakage import KeySet, on_book_line, training_keys
+from pefforza.scorecard.leakage import (
+    DEFAULT_TRAINING_KEYS_PATH,
+    KeySet,
+    on_book_line,
+    training_keys,
+)
 
 # Names under which the held-out file records what it was built against.
 BOOK = "opening_book.xz"
 ORACLE = "oracle_positions.json"
 TEACHER = "teacher.npz"
+TRAINING_KEYS = DEFAULT_TRAINING_KEYS_PATH.name
 MODEL = "notebook_model.zip"
 
 
@@ -83,7 +89,10 @@ def current_sources(training: KeySet | None = None) -> dict[str, str]:
     return {
         BOOK: sha256_file(DEFAULT_BOOK_PATH),
         ORACLE: sha256_file(DEFAULT_ORACLE_PATH, text=True),
+        # The digest the keys file claims for its source, and the file itself:
+        # the claim alone would not notice changed keys.
         TEACHER: training.source_sha256,
+        TRAINING_KEYS: sha256_file(DEFAULT_TRAINING_KEYS_PATH),
         MODEL: sha256_file(DEFAULT_MODEL_PATH),
     }
 

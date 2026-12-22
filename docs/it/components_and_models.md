@@ -20,7 +20,7 @@ ciascun blocco logico e le strutture dati che modellano il gioco.
 | [pefforza/agent/search/](../../pefforza/agent/search/) | Cartella | Motori bitboard | `BitPosition`, alpha-beta del livello `hard`, `PerfectSolver`, `OpeningBook`. |
 | [pefforza/_csolver.c](../../pefforza/_csolver.c) | File | Nucleo di ricerca compilato | Estensione C opzionale `pefforza._csolver`: la ricerca del solver esatto, stessi nodi e valori del riferimento Python. |
 | [pefforza/agent/oracle.py](../../pefforza/agent/oracle.py) | File | Valutazione con oracolo esatto | Valuta qualsiasi agente mossa per mossa contro i punteggi del solver. |
-| `pefforza/agent/data/` | Cartella | Dati inclusi | `opening_book.xz` (661k posizioni), `oracle_positions.json` (729 posizioni), `heldout_positions.json` (3.000 posizioni held-out), `neural_training_keys.xz` (chiavi canoniche delle 308k posizioni di addestramento della rete). |
+| `pefforza/agent/data/` | Cartella | Dati inclusi | `opening_book.xz` (661k posizioni), `oracle_positions.json` (686 posizioni), `heldout_positions.json` (3.000 posizioni held-out), `neural_training_keys.xz` (chiavi canoniche delle 308k posizioni di addestramento della rete). |
 | [pefforza/agent/networks.py](../../pefforza/agent/networks.py) | File | Tronco della rete neurale | `Connect4CNN`, un features extractor SB3. |
 | [pefforza/agent/train.py](../../pefforza/agent/train.py) | File | Addestramento | Distillazione dal solver e PPO (entrambi i colori, avversario selezionabile). |
 | [pefforza/agent/evaluate.py](../../pefforza/agent/evaluate.py) | File | Valutazione headless | Partite tra agenti, oracolo, confronto tra livelli. |

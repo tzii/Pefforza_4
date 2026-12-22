@@ -69,7 +69,7 @@ python scripts/build_heldout_set.py  --solver path/to/c4solver
 `teacher.npz` is too large to commit; `build_training_keys.py` keeps the
 canonical keys of its positions, with the SHA-256 of the file and of the
 model, in `pefforza/agent/data/neural_training_keys.xz`. The held-out set
-records the SHA-256 of the book, the oracle, the teacher data and the model
+records the SHA-256 of the book, the oracle, the teacher data, its keys and the model
 it is disjoint from, so after rebuilding any of them, rebuild the training
 keys (if the model changed) and the held-out set too: `tests/test_heldout.py`
 and the scorecard fail until you do.

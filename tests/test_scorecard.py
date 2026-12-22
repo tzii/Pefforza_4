@@ -491,7 +491,7 @@ def test_strength_block_reports_fallbacks_and_misses(smoke_card):
     block = strength_block(smoke_card)
     assert "`impossible`" in block and "`medium`" in block
     assert "| `neural` |" not in block  # graded on the held-out set only
-    assert "`neural` is not in this table: 395 of the 729 oracle positions" in block
+    assert "`neural` is not in this table: 352 of the 686 oracle positions" in block
     assert "came from the budget fallback" in block
     card = copy.deepcopy(smoke_card)
     card["metrics"]["oracle.line.impossible.misses"]["value"] = ["4444"]
@@ -540,10 +540,14 @@ def test_cli_run_compare_render(tmp_path: Path):
     for metric in timed["metrics"].values():
         if metric.get("limit") is not None:
             metric["value"] = min(metric["value"], metric["limit"])
+    # Nor does 0.2 s let the pure-Python search prove every sampled game line
+    # (one needs about 2 s), so there the check on them measures the CPU too.
+    if timed["meta"]["solver_backend"] == "python":
+        timed["metrics"]["oracle.line.impossible.every_move_preserving"]["value"] = True
     same = tmp_path / "same.json"
     same.write_text(json.dumps(timed), encoding="utf-8")
     assert main(["compare", str(same), str(same)]) == 0
-    assert main(["compare", str(tmp_path / "missing.json"), str(out)]) == 0
+    assert main(["compare", str(tmp_path / "missing.json"), str(same)]) == 0
 
     worse = json.loads(out.read_text(encoding="utf-8"))
     worse["metrics"]["perft.matches_oeis_a212693"]["value"] = False

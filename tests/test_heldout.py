@@ -25,6 +25,7 @@ from pefforza.scorecard.heldout import (
     MODEL,
     ORACLE,
     TEACHER,
+    TRAINING_KEYS,
     HeldoutSet,
     current_sources,
     default_heldout,
@@ -32,8 +33,10 @@ from pefforza.scorecard.heldout import (
     leakage_metrics,
     load_heldout,
     oracle_training_overlap,
+    sha256_file,
 )
 from pefforza.scorecard.leakage import (
+    DEFAULT_TRAINING_KEYS_PATH,
     KeySet,
     canonical_keys_of_boards,
     load_keys,
@@ -82,6 +85,9 @@ def test_training_keys_describe_the_bundled_network():
     assert len(keys) == 293_062
     assert keys.model_sha256 == current_sources()[MODEL]
     assert keys.source_sha256 == default_heldout().disjoint_from[TEACHER]
+    # The keys themselves are recorded too, not only the source they name.
+    recorded = default_heldout().disjoint_from[TRAINING_KEYS]
+    assert recorded == sha256_file(DEFAULT_TRAINING_KEYS_PATH)
 
 
 def test_leakage_metrics_on_the_bundled_data():
@@ -90,12 +96,12 @@ def test_leakage_metrics_on_the_bundled_data():
     assert disjoint["value"] is True
     assert disjoint["overlaps"] == {"duplicates": 0, "book_line": 0, "training": 0, "oracle": 0}
     assert disjoint["plies"] == [12, 30]
-    assert set(disjoint["sources"]) == {BOOK, ORACLE, TEACHER, MODEL}
+    assert set(disjoint["sources"]) == {BOOK, ORACLE, TEACHER, TRAINING_KEYS, MODEL}
     # Why `neural` is not graded on the oracle.
     assert metrics["oracle.neural_training_overlap"]["value"] == {
-        "line": 340,
-        "random": 55,
-        "positions": 729,
+        "line": 301,
+        "random": 51,
+        "positions": 686,
     }
 
 
