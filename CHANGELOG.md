@@ -8,6 +8,21 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
+Measured strength of this release, from `benchmarks/scorecard.json`
+(`python -m pefforza.scorecard --profile full` on the CI runner, an Intel
+Xeon 6975P-C, with the compiled search core and 3 s per move; 95% Wilson
+intervals): `impossible` plays a value-preserving move on 1000/1000
+held-out positions (99.6-100%), 507/507 oracle game-line positions
+(99.2-100%), 175/179 random oracle positions (94.4-99.1%; 8 proofs did not
+finish within the budget) and all 12,574 opening positions that Tromp's
+database can judge; `hard` on 2912/3000 held-out positions (96.4-97.6%);
+`neural` on 2899/3000 (95.9-97.2%). The opening book agrees with all 67,557
+positions of Tromp's 8-ply database. The oracle set was deduplicated in
+this release, so its figures are not directly comparable with 0.6.0's.
+Vision is tested on rendered scenes only.
+
 ### Added
 
 - A new desktop playground (`pefforza-gui`): undo, explained hints, new
@@ -355,6 +370,7 @@ and gets none wrong. Vision is tested on rendered scenes only.
 - Installable package, console entrypoints, CI, and the bundled PPO
   checkpoint.
 
-[Unreleased]: https://github.com/tzii/Pefforza_4/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/tzii/Pefforza_4/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/tzii/Pefforza_4/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/tzii/Pefforza_4/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/tzii/Pefforza_4/releases/tag/v0.6.0
