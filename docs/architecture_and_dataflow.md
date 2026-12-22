@@ -122,16 +122,21 @@ sequenceDiagram
   the game ends. Human input is validated before it reaches the env
   (`get_human_action`); for the AI it measures thinking time, optionally
   speaks the move and calls `env.step()`.
-* **`pefforza-gui` / play_gui.py**: starts Pygame; `MOUSEMOTION` moves the
-  preview token, `MOUSEBUTTONDOWN` drops it with a quadratic ease-in
-  animation. On the AI's turn it shows "AI thinking..." and runs the agent.
+* **`pefforza-gui` / play_gui.py**: `GameApp` handles events, `GameSession`
+  (`gui_game.py`) holds the game without Pygame, `GameView` (`gui_view.py`)
+  draws one frame. `OpponentWorker` runs the agent in a spawned process that
+  the loop polls once per frame, so nothing blocks; undo, restart and quit
+  stop the process and drop its result. A worker that crashes, returns an
+  illegal column or stops answering is replaced by a legal move, and the
+  panel says so. The lessons are data (`lessons.py`) and never start the AI.
   The built-in *watchdog* (`watchdog_diagnostic`) writes to `watchdog.log`
   whenever the AI ignores a blockable threat.
 * **`pefforza-physical` / play_physical.py**: AR assistant. By default it
   waits for SPACE, captures a frame, validates the reading and, on the AI's
   turn, draws a persistent arrow over the recommended column. With
   `--watch` it analyzes continuously, debounced by `StableGridFilter`, and
-  announces each new recommendation once. `r` resets board tracking.
+  announces each new recommendation once. The search runs in the same
+  `OpponentWorker`, so frames keep flowing. `r` resets board tracking.
 
 ---
 

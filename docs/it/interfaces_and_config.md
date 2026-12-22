@@ -15,7 +15,7 @@ sono nel `PATH`; gli script nella root funzionano da un checkout dei sorgenti.
 | Comando | Scopo | Argomenti principali | Implementazione |
 |:---|:---|:---|:---|
 | `pefforza-cli` / `python play_cli.py` | Partita testuale nel terminale | `--difficulty` (easy, medium, hard, impossible, neural), `--voice`, `--model`, `--seed` | [play_cli.py](../../pefforza/cli/play_cli.py) |
-| `pefforza-gui` / `python play_gui.py` | Partita con Pygame | `--difficulty`, `--no-animate`, `--model`, `--seed` | [play_gui.py](../../pefforza/cli/play_gui.py) |
+| `pefforza-gui` / `python play_gui.py` | Gioco desktop: annulla, suggerimenti, lezioni | `--difficulty`, `--lessons`, `--no-animate`, `--model`, `--seed` | [play_gui.py](../../pefforza/cli/play_gui.py) |
 | `pefforza-physical` / `python play_physical.py` | Assistente AR per scacchiera fisica | `--difficulty`, `--ai-color` (red, yellow), `--camera`, `--watch`, `--stable-frames`, `--voice`/`--no-voice`, `--auto-relocalize`/`--no-auto-relocalize`, `--model`, `--seed` | [play_physical.py](../../pefforza/cli/play_physical.py) |
 | `python main.py` | Assistente AR continuo (= `pefforza-physical --watch --voice --ai-color yellow`) | qualsiasi argomento di `pefforza-physical`, es. `--no-voice` | [main.py](../../main.py) |
 | `python -m pefforza.vision.diagnose` | Diagnostica visiva live | `--camera`, `--flip` | [diagnose.py](../../pefforza/vision/diagnose.py) |

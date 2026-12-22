@@ -23,7 +23,7 @@ from pefforza.agent.train import (
     train,
 )
 from pefforza.constants import COLS, ROWS
-from pefforza.envs.connect4_env import Connect4Env
+from pefforza.envs.connect4_env import INVALID_MOVE_PENALTY, Connect4Env
 
 TINY = {"channels": 8, "blocks": 1, "features_dim": 32}
 
@@ -204,3 +204,61 @@ def test_distillation_feeds_batches_to_the_model_device(monkeypatch):
     boards, scores = _synthetic_teacher(64)
     distill(model, boards, scores, epochs=1, batch_size=32)
     assert devices and all(d == model.device for d in devices)
+
+
+def test_seeded_reset_replays_the_same_opponent_moves():
+    env = SinglePlayerWrapper(Connect4Env(), seed=0)
+
+    def rollout():
+        env.reset(seed=42)
+        return [env.step(action)[0] for action in (3, 2, 4)]
+
+    first, second = rollout(), rollout()
+    for before, after in zip(first, second, strict=True):
+        np.testing.assert_array_equal(before, after)
+
+
+@pytest.mark.parametrize("invalid_action", [-1, 0.0])
+def test_invalid_agent_action_ends_without_an_opponent_move(invalid_action):
+    env = SinglePlayerWrapper(Connect4Env(), seed=0, agent_first_prob=1.0)
+    env.reset()
+    obs, reward, terminated, truncated, info = env.step(invalid_action)
+    assert terminated and not truncated
+    assert reward == INVALID_MOVE_PENALTY
+    assert "error" in info
+    assert not obs.any()
+
+
+@pytest.mark.parametrize("kwargs", [{"timesteps": 0}, {"iterations": 0}, {"iterations": -1}])
+def test_training_rejects_empty_runs_before_creating_output(tmp_path, kwargs):
+    output = tmp_path / "unused"
+    with pytest.raises(ValueError, match="positive"):
+        train(log_dir=output, models_dir=output, **kwargs)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("args", [["--timesteps", "0"], ["--iterations", "-1"]])
+def test_training_cli_rejects_nonpositive_work(args):
+    with pytest.raises(SystemExit) as exc:
+        main(args)
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("failure", ["create", "learn"])
+def test_training_closes_the_environment_on_failure(monkeypatch, tmp_path, failure):
+    closed = []
+    monkeypatch.setattr(Connect4Env, "close", lambda self: closed.append(True))
+
+    class FailingModel:
+        def learn(self, **kwargs):
+            raise RuntimeError("training failed")
+
+    def build(*args, **kwargs):
+        if failure == "create":
+            raise RuntimeError("training failed")
+        return FailingModel()
+
+    monkeypatch.setattr("pefforza.agent.train.make_model", build)
+    with pytest.raises(RuntimeError, match="training failed"):
+        train(timesteps=1, iterations=1, log_dir=None, models_dir=tmp_path)
+    assert closed == [True]

@@ -65,15 +65,22 @@ class SinglePlayerWrapper(gym.Wrapper):
     ) -> None:
         super().__init__(env)
         self._rng = random.Random(seed)
-        self.opponent = opponent if opponent is not None else random_agent(seed=seed)
+        # The default random opponent draws from the wrapper's own generator,
+        # so ``reset(seed=...)`` replays its moves too.
+        self.opponent = opponent if opponent is not None else self._random_move
         self.agent_first_prob = agent_first_prob
         self.agent_id = 1
+
+    def _random_move(self, board: np.ndarray, my_id: int, valid: list[int]) -> int:
+        return self._rng.choice(valid)
 
     def _observe(self) -> np.ndarray:
         board = self.env.board
         return board.copy() if self.agent_id == 1 else swap_perspective(board)
 
     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None):
+        if seed is not None:
+            self._rng.seed(seed)
         _, info = self.env.reset(seed=seed, options=options)
         self.agent_id = 1 if self._rng.random() < self.agent_first_prob else 2
         if self.agent_id == 2:
@@ -278,30 +285,35 @@ def train(
     **ppo_kwargs: Any,
 ) -> Path:
     """PPO training (or fine-tuning ``init``); returns the final model path."""
+    if timesteps < 1 or iterations < 1:
+        raise ValueError("timesteps and iterations must be positive")
     models_dir = Path(models_dir)
     models_dir.mkdir(parents=True, exist_ok=True)
     env = SinglePlayerWrapper(
         Connect4Env(), seed=seed, opponent=build_training_opponent(opponent, seed=seed)
     )
-    tb_log = None
-    if log_dir is not None:
-        Path(log_dir).mkdir(parents=True, exist_ok=True)
-        tb_log = str(log_dir)
-    if init is not None:
-        model = PPO.load(str(init), env=env, tensorboard_log=tb_log, seed=seed, **ppo_kwargs)
-    else:
-        model = make_model(env, seed=seed, tensorboard_log=tb_log, verbose=1, **ppo_kwargs)
+    try:
+        tb_log = None
+        if log_dir is not None:
+            Path(log_dir).mkdir(parents=True, exist_ok=True)
+            tb_log = str(log_dir)
+        if init is not None:
+            model = PPO.load(str(init), env=env, tensorboard_log=tb_log, seed=seed, **ppo_kwargs)
+        else:
+            model = make_model(env, seed=seed, tensorboard_log=tb_log, verbose=1, **ppo_kwargs)
 
-    for i in range(1, iterations + 1):
-        model.learn(total_timesteps=timesteps, reset_num_timesteps=False, tb_log_name="PPO")
-        ckpt = models_dir / f"ppo_connect4_{timesteps * i}.zip"
-        model.save(str(ckpt))
-        logger.info("Saved checkpoint: %s", ckpt)
+        for i in range(1, iterations + 1):
+            model.learn(total_timesteps=timesteps, reset_num_timesteps=False, tb_log_name="PPO")
+            ckpt = models_dir / f"ppo_connect4_{timesteps * i}.zip"
+            model.save(str(ckpt))
+            logger.info("Saved checkpoint: %s", ckpt)
 
-    final = models_dir / "ppo_connect4.zip"
-    model.save(str(final))
-    logger.info("Saved final model: %s", final)
-    return final
+        final = models_dir / "ppo_connect4.zip"
+        model.save(str(final))
+        logger.info("Saved final model: %s", final)
+        return final
+    finally:
+        env.close()
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -320,7 +332,10 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--log-dir", default="pefforza/agent/logs")
     p.add_argument("--models-dir", default="pefforza/agent/models")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.timesteps <= 0 or args.iterations <= 0:
+        p.error("--timesteps and --iterations must be positive")
+    return args
 
 
 def main(argv: list[str] | None = None) -> None:

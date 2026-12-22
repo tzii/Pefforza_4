@@ -270,8 +270,40 @@ class _FakeDetector:
         self.drawn.append(col)
 
 
+class _InlineWorker:
+    """OpponentWorker's interface without the process: answers on the next poll."""
+
+    def __init__(self, difficulty, seed=None, model_path=None):
+        from pefforza.agent.difficulty import build_opponent
+
+        self.agent = build_opponent(difficulty, seed=seed, model_path=model_path)
+        self.active_difficulty = difficulty
+        self.error = None
+        self.pending = None
+
+    @property
+    def busy(self):
+        return self.pending is not None
+
+    def request(self, board, player):
+        self.pending = (board.copy(), player)
+
+    def poll(self):
+        if self.pending is None:
+            return None
+        (board, player), self.pending = self.pending, None
+        return self.agent(board, player, [c for c in range(COLS) if board[0, c] == 0])
+
+    def cancel(self):
+        self.pending = None
+
+    close = cancel
+
+
 def _run_main(monkeypatch, argv, *, readings, keys, frames):
     from pefforza.cli import play_physical
+
+    monkeypatch.setattr(play_physical, "OpponentWorker", _InlineWorker)
 
     capture = _FakeCapture(frames)
     key_iter = iter(keys)

@@ -28,10 +28,7 @@ from pefforza.rules import Board
 
 logger = logging.getLogger(__name__)
 
-# Search depth of the bitboard `hard` backend. Depth 8 keeps a move well
-# under ~50 ms on commodity hardware (see scripts/benchmark_search.py) so the
-# GUI stays responsive without a worker thread; the matrix baseline needed
-# for comparison remains available via pefforza.agent.minimax.
+# Fixed search horizon of the `hard` backend; benchmark timings depend on hardware.
 HARD_BITBOARD_DEPTH = 8
 
 # Time budget of the exact-solver `impossible` backend: the longest a move may
@@ -252,14 +249,16 @@ def build_opponent(
     model_path: Path | None = None,
     *,
     strict: bool = False,
+    on_fallback: Callable[[str], None] | None = None,
 ) -> Agent:
     """Return an agent callable for the requested difficulty.
 
     Falls back to the heuristic agent if ``neural`` is requested but the model
-    cannot be loaded — the game stays playable instead of crashing. With
-    ``strict`` (evaluation and the scorecard) it raises
-    :class:`ModelUnavailableError` instead: a measurement labelled ``neural``
-    must never grade the heuristic.
+    cannot be loaded — the game stays playable instead of crashing.
+    ``on_fallback``, when supplied, then receives the name of the tier that
+    plays instead, so an interface can show it. With ``strict`` (evaluation
+    and the scorecard) it raises :class:`ModelUnavailableError` instead: a
+    measurement labelled ``neural`` must never grade the heuristic.
     """
     name = name.lower()
     if name in DIFFICULTIES:
@@ -272,9 +271,11 @@ def build_opponent(
             if strict:
                 raise ModelUnavailableError(reason)
             logger.warning("%s; using heuristic.", reason)
+            if on_fallback is not None:
+                on_fallback("medium")
             return heuristic_agent(seed=seed)
 
-        if not path.exists():
+        if not path.is_file():
             return unavailable(f"Model not found at {path}")
 
         if path.suffix.lower() == ".onnx":

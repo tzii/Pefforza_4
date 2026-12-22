@@ -10,6 +10,20 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ### Added
 
+- A new desktop playground (`pefforza-gui`): undo, explained hints, new
+  round and difficulty change at any moment, keyboard play, a resizable
+  window, the winning line highlighted, and results that stay on screen
+  until you choose what is next (the window used to close after 3 s). The
+  AI runs in its own process, so the window no longer freezes while it
+  thinks. If the requested AI is unavailable, the panel shows which one
+  plays instead.
+- Six tactical lessons (`pefforza-gui --lessons`, or `L`): three ways to win,
+  a block, a fork and a move to avoid.
+- `scripts/preview_gui.py`: the desktop game in a browser, for development
+  without a display.
+- `rules.tactically_safe_columns()`; `build_opponent(..., on_fallback=...)`;
+  `Connect4Env(render_mode="rgb_array")` returns an image (it was advertised
+  but returned nothing).
 - Full off-book opening-book coverage through ply 8 (`scripts/build_opening_book.py
   --all-ply 8`): `pefforza/agent/data/opening_book.xz` now holds 661,396
   canonical entries (1.08 MiB), covering every reachable non-terminal
@@ -32,6 +46,45 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
   camera or board movement beyond static jitter and updates the warp
   automatically while ignoring occluded frames; enabled by default in
   `pefforza-physical` (`--auto-relocalize` / `--no-auto-relocalize`).
+
+### Changed
+
+- `pefforza-physical` searches in a separate process: the camera picture
+  keeps moving, and a result for a board that has changed since is dropped.
+  In on-demand mode a rejected reading now also removes the old arrow.
+- `Connect4Env` returns copies of its board, raises `RuntimeError` when
+  stepped after the episode ended (call `reset()`), and treats a
+  non-integer action such as `2.9` or `True` as invalid instead of
+  truncating it.
+- `BitPosition.from_board` rejects floating tokens and non-integer cells;
+  `BitPosition.from_moves` rejects moves after a win.
+- The runtime dependency is `stable-baselines3` with `tensorboard` and
+  `matplotlib` instead of `stable-baselines3[extra]`. The extra installs
+  `pygame-ce` next to `pygame`; both provide the `pygame` package and
+  overwrite each other's files. In an existing environment run
+  `pip uninstall pygame-ce`, then `pip install --force-reinstall pygame`.
+- `watchdog.log` is created only when the GUI watchdog has something to
+  report.
+
+### Fixed
+
+- Board validation with yellow moving first judged a full round in red-first
+  order: a legal round in one column was rejected and an impossible one
+  accepted.
+- Clicking the corners of a strongly tilted board could use one corner twice;
+  corners that do not form a convex quadrilateral are now refused.
+- The `hard` engine's cache could answer a search with the result of a deeper
+  one, so a score depended on what had been searched before; cached mate
+  distances are now relative to the position. `analyze(depth=0)` no longer
+  searches forever, and no engine plays on after a finished game.
+- `VoiceEngine` no longer accepts speech after `shutdown()`, and a backend
+  that fails while starting or closing no longer raises in its thread.
+- An agent that modifies the board it is given can no longer change the game
+  in `evaluate` or `pefforza-cli`.
+- `SinglePlayerWrapper.reset(seed=...)` replays the same episode; training
+  closes its environment when it fails, and refuses zero timesteps.
+- `pefforza-physical` releases the camera when it cannot be opened, and
+  `pefforza.vision.diagnose` reports a screenshot it could not save.
 
 ## [0.6.1] - 2026-12-20
 

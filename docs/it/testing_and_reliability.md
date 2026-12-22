@@ -57,6 +57,9 @@ ed esegue lo stesso controllo su ciascuna.
 | [test_board_validation.py](../../tests/test_board_validation.py) | Validazione | Gravità, conteggi, esiti, transizioni, nuova partita. |
 | [test_play_physical.py](../../tests/test_play_physical.py) | Assistente AR | Percorso decisionale, filtro di stabilità, ciclo principale con camera finta. |
 | [test_game_loops.py](../../tests/test_game_loops.py) | CLI e GUI | Partite complete end to end, diagnostica del watchdog. |
+| [test_gui.py](../../tests/test_gui.py), [test_gui_game.py](../../tests/test_gui_game.py) | Gioco desktop | Ogni comando durante la ricerca, l'animazione e a fine partita; annulla, suggerimenti, celle vincenti; il vero processo worker: annullamento, crash, risposte illegali o in ritardo, tempo extra all'avvio. |
+| [test_lessons.py](../../tests/test_lessons.py) | Lezioni di tattica | Ogni posizione è raggiungibile e l'insieme delle risposte è completo, provando ogni mossa e ogni replica. |
+| [test_camera_reliability.py](../../tests/test_camera_reliability.py), [test_terminal_game.py](../../tests/test_terminal_game.py), [test_search_inputs.py](../../tests/test_search_inputs.py) | Casi di errore | Nessun risultato vecchio disegnato su una scacchiera più recente, dispositivi rilasciati, agenti isolati dalla scacchiera reale, scacchiere malformate rifiutate. |
 | [test_cli.py](../../tests/test_cli.py), [test_diagnose.py](../../tests/test_diagnose.py), [test_voice.py](../../tests/test_voice.py) | Entrypoint, diagnostica, voce | Smoke test di `--help`, ciclo diagnostico, ciclo di vita della coda vocale. |
 
 ### Misurare il gioco perfetto

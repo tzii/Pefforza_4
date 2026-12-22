@@ -122,17 +122,23 @@ sequenceDiagram
   fine della partita. L'input umano viene validato prima di arrivare
   all'ambiente (`get_human_action`); per l'IA misura il tempo di pensiero,
   pronuncia la mossa (opzionale) e chiama `env.step()`.
-* **`pefforza-gui` / play_gui.py**: avvia Pygame; `MOUSEMOTION` sposta la
-  pedina di anteprima, `MOUSEBUTTONDOWN` la lascia cadere con
-  un'animazione quadratica. Nel turno dell'IA mostra "AI thinking..." ed
-  esegue l'agente. Il *watchdog* (`watchdog_diagnostic`) scrive in
-  `watchdog.log` ogni volta che l'IA ignora una minaccia bloccabile.
+* **`pefforza-gui` / play_gui.py**: `GameApp` gestisce gli eventi,
+  `GameSession` (`gui_game.py`) contiene la partita senza Pygame, `GameView`
+  (`gui_view.py`) disegna un fotogramma. `OpponentWorker` esegue l'agente in
+  un processo separato che il ciclo interroga a ogni fotogramma, quindi nulla
+  si blocca; annulla, nuova partita e uscita fermano il processo e ne
+  scartano il risultato. Un worker che si interrompe, restituisce una colonna
+  illegale o smette di rispondere viene sostituito da una mossa legale, e il
+  pannello lo segnala. Le lezioni sono dati (`lessons.py`) e non avviano mai
+  l'IA. Il *watchdog* (`watchdog_diagnostic`) scrive in `watchdog.log` ogni
+  volta che l'IA ignora una minaccia bloccabile.
 * **`pefforza-physical` / play_physical.py**: assistente AR. Di default
   aspetta SPAZIO, cattura un frame, valida la lettura e, nel turno
   dell'IA, disegna una freccia persistente sulla colonna consigliata. Con
   `--watch` analizza di continuo, con il filtro di stabilità
   `StableGridFilter`, e annuncia una sola volta ogni nuova raccomandazione.
-  `r` azzera il tracciamento.
+  La ricerca gira nello stesso `OpponentWorker`, quindi il video non si
+  ferma. `r` azzera il tracciamento.
 
 ---
 
