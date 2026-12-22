@@ -113,7 +113,7 @@ The opponent is selectable via `--difficulty`:
 |---|---|---|
 | `easy` | random | Picks any legal column |
 | `medium` | 1-ply heuristic | Win-if-you-can, block-if-you-must, prefer center |
-| `hard` (default) | bitboard alpha-beta depth 8 | Same heuristic as the matrix baseline, an order of magnitude faster |
+| `hard` (default) | opening book up to ply 8, then bitboard alpha-beta depth 8 | Perfect opening, then its own judgment: it knows which threats will count, but it can be beaten |
 | `impossible` | opening book + exact solver (~3s) | Exact book moves up to ply 17; past the book, a proven move when the proof fits the 3 s budget, otherwise a tactically-safe fallback (one-ply safety only) |
 | `neural` | CNN distilled from exact solver labels | The network's own judgment, no search |
 
@@ -159,8 +159,8 @@ when it joins a game in progress (for example on a physical board).
 `neural` plays from the network alone, without search. Head-to-head
 matches say little about it: every tier except `easy` and `medium` is
 deterministic and openings are not randomized, so a "100-game" match is two
-distinct games, one per color. It draws `hard` with both colors
-(`python -m pefforza.agent.evaluate --difficulty neural --opponent hard
+distinct games, one per color. Against `hard` it draws one and loses
+the other (`python -m pefforza.agent.evaluate --difficulty neural --opponent hard
 --games 2`).
 
 #### Held-out positions

@@ -1,16 +1,17 @@
 """Depth-limited alpha-beta search on :mod:`.bitboard` positions.
 
-This is the migration step away from the NumPy search engine. It keeps the
-legacy heuristic semantics but adds a transposition table and integer-only
-board operations, and backs the public ``hard`` difficulty tier (see
-:func:`pefforza.agent.difficulty.bitboard_agent`). The legacy matrix engine
-remains the correctness baseline: ``tests/test_bitboard_search.py`` pins the
+It backs the public ``hard`` difficulty tier (see
+:func:`pefforza.agent.difficulty.bitboard_agent`), which gives it a stronger
+evaluation. By default it keeps the legacy heuristic semantics, with a
+transposition table and integer-only board operations. The legacy matrix
+engine remains the correctness baseline: ``tests/test_bitboard_search.py`` pins the
 two engines to identical scores and best moves on a corpus of positions.
 """
 
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
 
@@ -60,13 +61,24 @@ class BitSearchResult:
 
 
 class BitboardSearchAgent:
-    """Deterministic depth-limited negamax with alpha-beta and a TT."""
+    """Deterministic depth-limited negamax with alpha-beta and a TT.
 
-    def __init__(self, depth: int = 8, *, use_tt: bool = True) -> None:
+    ``evaluate`` scores the positions at the search horizon for the side to
+    move; the default is the legacy heuristic the differential tests pin.
+    """
+
+    def __init__(
+        self,
+        depth: int = 8,
+        *,
+        use_tt: bool = True,
+        evaluate: Callable[[BitPosition], int] = evaluate_bit_position,
+    ) -> None:
         if depth < 1:
             raise ValueError("depth must be >= 1")
         self.depth = depth
         self.use_tt = use_tt
+        self._evaluate = evaluate
         self._table: dict[int, TTEntry] = {}
         self._nodes = 0
         self._tt_hits = 0
@@ -167,7 +179,7 @@ class BitboardSearchAgent:
         if position.is_full:
             return 0
         if depth == 0:
-            return evaluate_bit_position(position)
+            return self._evaluate(position)
 
         alpha_in = alpha
         beta_in = beta

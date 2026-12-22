@@ -105,7 +105,9 @@ ciascun blocco logico e le strutture dati che modellano il gioco.
   [pefforza/agent/minimax.py](../../pefforza/agent/minimax.py); dettagli in
   [search_engine.md](../search_engine.md) (in inglese).
 * `BitboardSearchAgent`: alpha-beta a profondità 8 con transposition table,
-  il livello `hard`, vincolato alla baseline a matrice da test differenziali.
+  il motore del livello `hard`, vincolato alla baseline a matrice da test
+  differenziali. Il livello gioca il book fino al ply 8 e poi cerca con
+  `evaluate_threats`, che pesa le minacce in base alla riga.
 * `PerfectSolver`: solver esatto vittoria/pareggio/sconfitta; `solve_root`
   dimostra le mosse radice a turni alternati entro un budget di tempo. La
   ricerca gira sul nucleo compilato `pefforza._csolver`

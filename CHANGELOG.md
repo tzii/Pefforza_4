@@ -54,6 +54,10 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ### Changed
 
+- `hard` (the default level) plays better: perfect openings from the book up
+  to ply 8, then the same depth-8 search with an evaluation that knows on
+  which rows a threat counts. It is as fast as before and can still be
+  beaten.
 - `impossible` now also plays the fastest win and the slowest loss past the
   opening book, not just any move that keeps the result: the `strong`
   refinement is on by default with the compiled search. Moves still respect

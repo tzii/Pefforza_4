@@ -106,7 +106,9 @@ game.
   [pefforza/agent/minimax.py](../pefforza/agent/minimax.py); details in
   [search_engine.md](search_engine.md).
 * `BitboardSearchAgent`: depth-8 alpha-beta with a transposition table, the
-  `hard` tier, pinned to the matrix baseline by differential tests.
+  `hard` tier's engine, pinned to the matrix baseline by differential tests.
+  The tier plays the book up to ply 8 and then searches with
+  `evaluate_threats`, which weighs threats by row.
 * `PerfectSolver`: exact win/draw/loss solver; `solve_root` proves root
   moves in interleaved rounds under a time budget. Its search runs on the
   compiled core `pefforza._csolver` ([pefforza/_csolver.c](../pefforza/_csolver.c),

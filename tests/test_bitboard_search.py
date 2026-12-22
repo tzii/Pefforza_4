@@ -9,7 +9,17 @@ import pytest
 
 from pefforza.agent.minimax import MinimaxAgent, evaluate_position
 from pefforza.agent.search import BitboardSearchAgent, BitPosition, PerfectSolver
-from pefforza.agent.search.heuristic import evaluate_bit_position
+from pefforza.agent.search.heuristic import (
+    BIAS,
+    CELL_WEIGHTS,
+    FIRST_THREAT_WEIGHTS,
+    SECOND_THREAT_WEIGHTS,
+    TO_MOVE_WEIGHT,
+    WIN_NEXT_SCORE,
+    evaluate_bit_position,
+    evaluate_threats,
+    threat_features,
+)
 from pefforza.constants import COLS
 from pefforza.rules import check_winner, empty_board, next_open_row
 
@@ -54,6 +64,44 @@ def test_bitboard_heuristic_matches_legacy_matrix_heuristic():
     board, to_move = _board_from_moves(columns)
     position = BitPosition.from_board(board, to_move=to_move)
     assert evaluate_bit_position(position) == evaluate_position(board, to_move)
+
+
+def _random_positions(count: int, seed: int = 5) -> list[BitPosition]:
+    rng = random.Random(seed)
+    positions = []
+    while len(positions) < count:
+        position = BitPosition.empty()
+        for _ in range(rng.randrange(42)):
+            position = position.played(rng.choice(position.legal_columns()))
+            if position.previous_player_won or position.is_full:
+                break
+        else:
+            positions.append(position)
+    return positions
+
+
+def test_threat_evaluation_is_the_weighted_sum_of_its_features():
+    """The script fits ``threat_features``; the search plays ``evaluate_threats``."""
+    weights = [w for column in CELL_WEIGHTS for w in column]
+    weights += [*FIRST_THREAT_WEIGHTS, *SECOND_THREAT_WEIGHTS, BIAS, TO_MOVE_WEIGHT]
+    for position in _random_positions(300):
+        if position.winning_moves_mask():
+            assert evaluate_threats(position) == WIN_NEXT_SCORE
+            continue
+        features = threat_features(position)
+        assert len(features) == len(weights)
+        total = sum(w * f for w, f in zip(weights, features, strict=True))
+        sign = 1 if position.moves % 2 == 0 else -1
+        assert evaluate_threats(position) == sign * total
+        assert abs(total) < WIN_NEXT_SCORE
+        assert evaluate_threats(position.mirror()) == sign * total
+
+
+def test_a_threat_counts_on_the_rows_its_owner_gets_to_play():
+    odd, even = (0, 2, 4), (1, 3, 5)
+    first, second = FIRST_THREAT_WEIGHTS, SECOND_THREAT_WEIGHTS
+    assert max(first) == max(first[r] for r in odd) > 0
+    assert min(second) == min(second[r] for r in even) < 0
 
 
 def test_bitboard_depth_limited_search_matches_corrected_legacy_engine():

@@ -52,6 +52,7 @@ sono nel `PATH`; gli script nella root funzionano da un checkout dei sorgenti.
 | `IMPOSSIBLE_TIME_BUDGET` | [difficulty.py](../../pefforza/agent/difficulty.py) | `3.0` s | Tempo massimo di una mossa di `impossible` oltre l'opening book, misurato sull'intera mossa. |
 | `DEADLINE_MARGIN` | [difficulty.py](../../pefforza/agent/difficulty.py) | `0.05` s | Quanto prima della fine del budget si ferma la ricerca della dimostrazione (al massimo un quarto del budget), così l'intera mossa vi rientra. |
 | `HARD_BITBOARD_DEPTH` | [difficulty.py](../../pefforza/agent/difficulty.py) | `8` | Profondità di ricerca del livello `hard`. |
+| `HARD_BOOK_PLIES` | [difficulty.py](../../pefforza/agent/difficulty.py) | `8` | Ultimo ply che il livello `hard` gioca dall'opening book. |
 | `DEFAULT_BOOK_PATH` | [search/book.py](../../pefforza/agent/search/book.py) | `pefforza/agent/data/opening_book.xz` | Book mancante o corrotto: warning e ripiego sulla ricerca. |
 | `ColorProfile` | [board_detector.py](../../pefforza/vision/board_detector.py) | bande HSV per luce da interni | Soglie per detector; adattate durante il gioco. |
 

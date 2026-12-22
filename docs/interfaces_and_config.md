@@ -52,6 +52,7 @@ After `pip install -e .` (or a wheel install) the console scripts are on the
 | `IMPOSSIBLE_TIME_BUDGET` | [difficulty.py](../pefforza/agent/difficulty.py) | `3.0` s | Longest an `impossible` move may take past the opening book, measured around the whole move. |
 | `DEADLINE_MARGIN` | [difficulty.py](../pefforza/agent/difficulty.py) | `0.05` s | How early the proof search stops before the move budget ends (at most a quarter of the budget), so the whole move fits it. |
 | `HARD_BITBOARD_DEPTH` | [difficulty.py](../pefforza/agent/difficulty.py) | `8` | Search depth of the `hard` tier. |
+| `HARD_BOOK_PLIES` | [difficulty.py](../pefforza/agent/difficulty.py) | `8` | Last ply the `hard` tier plays from the opening book. |
 | `DEFAULT_BOOK_PATH` | [search/book.py](../pefforza/agent/search/book.py) | `pefforza/agent/data/opening_book.xz` | Missing or corrupt book: warning, search fallback. |
 | `ColorProfile` | [board_detector.py](../pefforza/vision/board_detector.py) | indoor-lighting HSV bands | Per-detector thresholds; adapted at runtime. |
 

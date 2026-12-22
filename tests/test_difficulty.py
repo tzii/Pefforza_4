@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,12 +13,17 @@ from pefforza.agent.difficulty import (
     DEFAULT_DIFFICULTY,
     DIFFICULTIES,
     DIFFICULTY_NAMES,
+    HARD_BOOK_PLIES,
     ModelUnavailableError,
+    bitboard_agent,
     build_opponent,
     describe_difficulties,
 )
+from pefforza.agent.search import BitboardSearchAgent, BitPosition, default_book
+from pefforza.agent.search.book import BookEntry
+from pefforza.agent.search.heuristic import evaluate_threats
 from pefforza.constants import COLS
-from pefforza.rules import empty_board
+from pefforza.rules import available_columns, empty_board
 
 
 def test_registry_contains_expected_tiers():
@@ -26,10 +32,47 @@ def test_registry_contains_expected_tiers():
     assert DEFAULT_DIFFICULTY in DIFFICULTY_NAMES
 
 
-def test_hard_backend_is_the_bitboard_engine():
-    """`hard` must stay backed by the bitboard engine (plan PR3); the matrix
-    engine remains only as the differential-test baseline."""
-    assert "Bitboard alpha-beta" in DIFFICULTIES["hard"].description
+def _move(position: BitPosition, agent) -> int:
+    board = position.to_board()
+    return agent(board, position.to_move, available_columns(board))
+
+
+def test_hard_plays_the_book_through_ply_eight_then_searches():
+    """The book for the opening only; past it the tier plays by its own search."""
+    calls: list[int] = []
+
+    class Book:
+        def lookup(self, position: BitPosition) -> BookEntry:
+            calls.append(position.moves)
+            return BookEntry(move=6, score=0)
+
+    agent = bitboard_agent(depth=2, book=Book())
+    # No threat to take or block, so the safety net stays out of it.
+    at_ply_8 = BitPosition.from_moves([3, 3, 3, 3, 0, 6, 0, 6])
+    at_ply_9 = at_ply_8.played(3)
+    assert at_ply_8.moves == HARD_BOOK_PLIES
+    assert _move(at_ply_8, agent) == 6
+    engine = BitboardSearchAgent(depth=2, evaluate=evaluate_threats)
+    board = at_ply_9.to_board()
+    assert _move(at_ply_9, agent) == engine.search(board, at_ply_9.to_move).column
+    assert calls == [HARD_BOOK_PLIES]
+
+
+def test_hard_searches_from_the_first_move_without_a_book():
+    engine = BitboardSearchAgent(depth=4, evaluate=evaluate_threats)
+    expected = engine.search(empty_board(), 1).column
+    assert _move(BitPosition.empty(), bitboard_agent(depth=4, book=None)) == expected
+
+
+def test_the_book_holds_every_position_hard_asks_it_for():
+    book = default_book()
+    assert book is not None
+    rng = random.Random(8)
+    for _ in range(200):
+        position = BitPosition.empty()
+        while position.moves <= HARD_BOOK_PLIES and not position.winning_moves_mask():
+            assert book.lookup(position) is not None
+            position = position.played(rng.choice(position.legal_columns()))
 
 
 @pytest.mark.parametrize("name", ["easy", "medium", "hard", "impossible"])
