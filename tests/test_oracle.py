@@ -33,6 +33,12 @@ def test_grading_rules_on_a_synthetic_position():
     assert lost.is_optimal(2) and lost.is_optimal(4)
 
 
+def test_no_oracle_position_counts_twice(positions):
+    """Neither by another move order nor as a mirror image."""
+    keys = {BitPosition.from_moves(p.moves).canonical_key for p in positions}
+    assert len(keys) == len(positions) == 686
+
+
 def test_oracle_set_is_well_formed(positions):
     assert len(positions) >= 500
     assert {p.source for p in positions} == {"line", "random"}

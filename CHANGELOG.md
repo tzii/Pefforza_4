@@ -79,6 +79,11 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ### Fixed
 
+- The oracle set counted 43 of its 729 positions twice, reached by another
+  move order or as a mirror image. It now holds 686 distinct positions, so
+  every tier's oracle figures shift slightly. The held-out set (positions
+  unchanged) now also records the digest of the training keys it was checked
+  against.
 - Board validation with yellow moving first judged a full round in red-first
   order: a legal round in one column was rejected and an impossible one
   accepted.

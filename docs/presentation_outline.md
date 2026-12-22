@@ -135,12 +135,11 @@ including every position up to ply 8.
 **Claim:** an exact oracle grades every move of every tier.
 
 **Visual:** bar chart of value-preserving moves per tier on game lines:
-impossible 545 or 546 of 546 depending on the CPU, hard 90.8%, medium
-77.5%, easy 65.6% (n = 546 each). `neural` is shown on the held-out set
+the current figures are in the README strength table. `neural` is shown on the held-out set
 instead (README), since its network was trained on part of the oracle.
 
 **Speaker notes:**
-- 729 positions with the exact score of every column.
+- 686 positions with the exact score of every column.
 - Value-preserving: a won game stays won, a drawn one stays drawn.
 - Beating weak opponents proves little; the oracle shows where each engine
   goes wrong.
@@ -221,10 +220,9 @@ observed bugs into automated regressions.
 
 ### 14. The next step starts from real limits
 
-**Claim:** Pefforza keeps the value in 545 or 546 of 546 game-line moves,
-depending on the CPU; the
-roadmap is about making that independent of the CPU and about the real
-world.
+**Claim:** Pefforza keeps the value in every game-line move of the oracle; the
+roadmap is about the off-book positions where a proof does not fit the
+budget and about the real world.
 
 **Visual:** four-step roadmap and a final takeaway.
 

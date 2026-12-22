@@ -119,13 +119,13 @@ The opponent is selectable via `--difficulty`:
 
 ### How strong is each tier?
 
-Every tier is graded move by move against an exact oracle: 729 positions
+Every tier is graded move by move against an exact oracle: 686 distinct positions
 (`pefforza/agent/data/oracle_positions.json`) with the native solver's score
 for every column. A move is *value-preserving* if it keeps the
 game-theoretic outcome (won stays won, drawn stays drawn) and *exactly
-optimal* if it also wins fastest or loses slowest. *Game lines* (n = 546)
+optimal* if it also wins fastest or loses slowest. *Game lines* (n = 507)
 come from games in which the graded side plays perfectly; *random*
-positions (n = 183) come from two noisy players and are mostly off-book.
+positions (n = 179) come from two noisy players and are mostly off-book.
 
 <!-- scorecard:strength:begin -->
 | Tier | Value-preserving, game lines | Value-preserving, random | Exactly optimal, game lines |

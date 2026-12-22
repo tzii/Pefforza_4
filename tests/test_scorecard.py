@@ -491,7 +491,7 @@ def test_strength_block_reports_fallbacks_and_misses(smoke_card):
     block = strength_block(smoke_card)
     assert "`impossible`" in block and "`medium`" in block
     assert "| `neural` |" not in block  # graded on the held-out set only
-    assert "`neural` is not in this table: 395 of the 729 oracle positions" in block
+    assert "`neural` is not in this table: 352 of the 686 oracle positions" in block
     assert "came from the budget fallback" in block
     card = copy.deepcopy(smoke_card)
     card["metrics"]["oracle.line.impossible.misses"]["value"] = ["4444"]

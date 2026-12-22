@@ -63,7 +63,7 @@ x86_64) and runs the same check on each.
 ### Measuring perfect play
 
 Beating weaker opponents says little about a near-perfect player, so the
-`impossible` tier is graded against an **exact oracle**: 729 positions with
+`impossible` tier is graded against an **exact oracle**: 686 distinct positions with
 the native solver's score for every column (`pefforza/agent/data/
 oracle_positions.json`). For each position the evaluated agent's move is
 *value-preserving* if it keeps the game-theoretic outcome and *exactly
