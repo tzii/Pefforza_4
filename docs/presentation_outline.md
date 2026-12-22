@@ -118,7 +118,8 @@ verifiable representation.
 answers are computed once, offline, and looked up.
 
 **Visual:** a game tree where the AI's moves are fixed and only the
-opponent branches, ending at ply 17; the size: 533k positions in 950 KiB.
+opponent branches, ending at ply 17; the size: 661k positions in 1.06 MiB,
+including every position up to ply 8.
 
 **Speaker notes:**
 - Measured: with 3 s, only 4-56% of positions at plies 8-13 could be proven.

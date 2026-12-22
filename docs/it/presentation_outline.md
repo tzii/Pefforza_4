@@ -125,8 +125,8 @@ rappresentazione minima e verificabile.
 quindi le risposte si calcolano una volta, offline, e si consultano.
 
 **Visuale:** albero di gioco in cui le mosse dell'IA sono fissate e solo
-l'avversario si ramifica, fino al ply 17; dimensione: 533k posizioni in
-950 KiB.
+l'avversario si ramifica, fino al ply 17; dimensione: 661k posizioni in
+1,06 MiB, comprese tutte le posizioni fino al ply 8.
 
 **Note speaker:**
 - Misurato: con 3 s si dimostrava solo il 4-56% delle posizioni ai ply 8-13.

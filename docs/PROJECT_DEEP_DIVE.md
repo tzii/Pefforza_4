@@ -115,7 +115,7 @@ Pefforza addresses them with:
   warps it to a rectangle, classifies cells with adaptive HSV thresholds and
   validates every reading against gravity, turn order and the game history;
 * an exact solver with an **opening book** generated offline by a native
-  solver (533k positions up to ply 17) so the strongest tier plays exact
+  solver (661k positions up to ply 17) so the strongest tier plays exact
   moves through ply 17 when it plays from the first move, and anytime root
   proofs past the book, within a 3 s budget;
 * an **exact oracle** (positions with the solver score of every column) that

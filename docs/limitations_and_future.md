@@ -54,13 +54,12 @@ limits, the improvement roadmap, and a glossary of project terms.
    there one game-line position (`444443333147667773`, about 7 ms in C)
    needs 4.3 s on a Ryzen 5 5600X and is lost to the fallback, and 27 of
    the 1,000 held-out positions were lost on the CI runner.
-3. **Fastest win past the book**: by default the solver past ply 17 is weak
-   (win / draw / loss) so interactive latency stays in the millisecond
-   range, keeping every won game won (about 73% exactly optimal past the
-   book). Passing `strong=True` to `PerfectSolver.solve_root`, `ExactAgent`,
-   or `exact_agent` enables anytime strong refinement: after proving a win
-   or loss, any remaining move budget is used to find the fastest win or
-   slowest loss while always keeping the proven move on timeout.
+3. **Fastest win past the book needs the compiled search**: after proving a
+   win or a loss, `impossible` uses what is left of the move budget to find
+   the fastest win or the slowest loss, keeping the proven move on timeout.
+   The pure-Python search is too slow for that, so there it stops at the
+   win / draw / loss proof: every won game stays won, but not always by the
+   shortest route (`strong=True` on `ExactAgent` forces the refinement).
 4. **Vision is tested on rendered scenes**: localization and lighting
    adaptation are verified on synthetic boards under perspective, clutter
    and dim light, but the repository has no real webcam photos yet (the

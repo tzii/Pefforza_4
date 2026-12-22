@@ -59,8 +59,8 @@ minus `DEADLINE_MARGIN` (50 ms, at most a quarter of the budget), which
 covers the board conversion, the book lookup, the fallback choice, the
 compiled search checking its clock every 1024 nodes, and scheduler stalls.
 Whenever a proof fits the budget the move is game-theoretically optimal.
-With `strong=True` (`PerfectSolver.solve_root`, `ExactAgent`, `exact_agent`),
-once Phase 1 proves a win or that all safe moves lose, any remaining move
+With `strong` (the default of `ExactAgent` and `exact_agent` on the compiled
+search, off on the pure-Python one; opt-in for `PerfectSolver.solve_root`), once Phase 1 proves a win or that all safe moves lose, any remaining move
 budget is spent refining the move via bounded null-window searches to find
 the fastest win or slowest loss (still returning the proven move if the
 deadline expires).
@@ -117,11 +117,14 @@ the AI's move comes from the book, so only the opponent branches. Moves are
 strongly optimal (fastest win, slowest loss, else a draw), computed by
 Pascal Pons' native solver, with center-first tie-breaking decided in the
 canonical orientation so the build is reproducible byte for byte. Both
-colors are covered. The result is 533,468 entries in 950 KiB
+colors are covered. That alone was 533,468 entries; the book now also holds
+every other position up to ply 8 (`--all-ply 8`), 661,396 entries in 1.06 MiB
 (`pefforza/agent/data/opening_book.xz`: delta-encoded sorted `uint64` keys,
 `int8` moves and scores, xz-compressed). `tests/test_opening_book.py` checks
 *closure*: following its own book against arbitrary replies, the AI never
 leaves the book before ply 17.
+
+Positions on the AI's own lines:
 
 | ply | AI-to-move positions |
 |---:|---:|
