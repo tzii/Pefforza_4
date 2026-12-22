@@ -20,6 +20,7 @@ is playing yellow.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -29,6 +30,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pefforza.constants import COLS, ROWS
+
+logger = logging.getLogger(__name__)
 
 HsvRange = tuple[NDArray[Any], NDArray[Any]]
 
@@ -117,11 +120,10 @@ class BoardDetector:
 
         window = "Calibrate"
         cv2.namedWindow(window)
-        # Bind the mouse callback once instead of per-frame.
-        cv2.setMouseCallback(window, self._click_event)
 
         detected: NDArray[np.float32] | None = None
         try:
+            cv2.setMouseCallback(window, self._click_event)
             while len(self.points) < 4:
                 ret, frame = cap.read()
                 if not ret:
@@ -154,7 +156,11 @@ class BoardDetector:
         finally:
             cv2.destroyWindow(window)
 
-        self.set_corners(self.points)
+        try:
+            self.set_corners(self.points)
+        except ValueError as exc:
+            logger.warning("Invalid calibration: %s", exc)
+            return False
         return True
 
     def set_corners(self, points: Sequence[Sequence[float]] | NDArray[Any]) -> None:
@@ -162,6 +168,7 @@ class BoardDetector:
 
         Corners are ordered canonically so the warp orientation is
         independent of click order; otherwise overlays end up rotated.
+        Raises ``ValueError`` unless they form a convex quadrilateral.
         """
         pts1 = self._order_points(points)
         pts2 = np.array(
@@ -187,7 +194,10 @@ class BoardDetector:
             shift = float(np.linalg.norm(detected - self.corners, axis=1).max())
             if pitch > 0 and shift < min_shift_frac * pitch:
                 return False
-        self.set_corners(detected)
+        try:
+            self.set_corners(detected)
+        except ValueError:  # not a usable quadrilateral: keep the old calibration
+            return False
         return True
 
     def _click_event(self, event, x, y, flags, param) -> None:  # noqa: ARG002
@@ -198,26 +208,23 @@ class BoardDetector:
     def _order_points(points: Sequence[Sequence[float]] | NDArray[Any]) -> NDArray[np.float32]:
         """Sort points into canonical [TL, TR, BR, BL] regardless of click order.
 
-        Uses the standard sum/diff trick:
-        * Top-left has the smallest ``x + y``
-        * Bottom-right has the largest ``x + y``
-        * Top-right has the smallest ``y - x``
-        * Bottom-left has the largest ``y - x``
+        The board must be upright. Sort around its center, then start at the
+        upper-left corner. Unlike independent sum/diff extrema this never
+        selects the same corner twice on a tilted board.
 
-        This makes calibration tolerant of users who click corners in any
-        rotation: the resulting perspective warp always orients with the
-        physical top edge as warped ``y=0``, so column-number overlays and
-        AR arrows always appear above the board, never on the side. With
-        more than four points it returns the four extreme ones.
+        Raises ValueError unless the points form a convex quadrilateral.
         """
-        pts = np.asarray(points, dtype=np.float32).reshape(-1, 2)
-        s = pts.sum(axis=1)
-        diff = pts[:, 1] - pts[:, 0]
-        tl = pts[int(np.argmin(s))]
-        br = pts[int(np.argmax(s))]
-        tr = pts[int(np.argmin(diff))]
-        bl = pts[int(np.argmax(diff))]
-        return np.array([tl, tr, br, bl], dtype=np.float32)
+        pts = np.asarray(points, dtype=np.float32)
+        if pts.shape != (4, 2) or not np.isfinite(pts).all():
+            raise ValueError("select four distinct board corners")
+        hull = cv2.convexHull(pts)
+        if len(hull) != 4 or cv2.contourArea(hull) <= 0:
+            raise ValueError("corners must form a convex quadrilateral")
+        center = pts.mean(axis=0)
+        angles = np.arctan2(pts[:, 1] - center[1], pts[:, 0] - center[0])
+        ordered = pts[np.argsort(angles)]
+        start = int(np.lexsort((ordered[:, 0], ordered[:, 1], ordered.sum(axis=1)))[0])
+        return np.roll(ordered, -start, axis=0)
 
     # --------------------------------------------------------- Frame analysis
     def _cell_rois(self, hsv: NDArray[Any]) -> Iterator[tuple[int, int, NDArray[Any]]]:
@@ -437,6 +444,19 @@ def _wrapped_hue_ranges(
     return (band(lo, hi),)
 
 
+def _extreme_points(points: NDArray[np.float32]) -> NDArray[np.float32]:
+    """The outermost points of a cloud as [TL, TR, BR, BL].
+
+    The sum/diff extremes of the hole centers. Ordering exactly four corners
+    is :meth:`BoardDetector._order_points`'s job: on a strongly tilted board
+    these extremes can pick one point twice.
+    """
+    s = points.sum(axis=1)
+    diff = points[:, 1] - points[:, 0]
+    picks = [np.argmin(s), np.argmin(diff), np.argmax(s), np.argmax(diff)]
+    return points[[int(i) for i in picks]]
+
+
 def locate_board(
     frame: NDArray[Any], blue_range: HsvRange = _BOARD_BLUE_RANGE
 ) -> NDArray[np.float32] | None:
@@ -488,7 +508,7 @@ def locate_board(
     if len(pts) < min_holes:
         return None
 
-    corner_holes = BoardDetector._order_points(pts)
+    corner_holes = _extreme_points(pts)
     ideal = np.array(
         [[0.5, 0.5], [COLS - 0.5, 0.5], [COLS - 0.5, ROWS - 0.5], [0.5, ROWS - 0.5]],
         dtype=np.float32,

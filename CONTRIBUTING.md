@@ -29,6 +29,7 @@ the same node counts and values from each.
    python -m ruff check .
    python -m ruff format --check .
    python -m mypy
+   node --test tests/test_preview_motion.mjs   # only if you changed scripts/preview_gui.*
    python -m pytest --cov=pefforza
    ```
 

@@ -11,6 +11,7 @@ import builtins
 import itertools
 import logging
 import os
+import time
 
 import numpy as np
 import pytest
@@ -74,26 +75,24 @@ def test_print_board_renders_tokens(capsys):
 
 
 # ---------------------------------------------------------------- play_gui
-_FAKE_TICK_MS = 30  # each animate_drop frame "takes" 30 ms: 6 to 10 frames a drop
-
-
 @pytest.fixture
-def headless_pygame(monkeypatch, tmp_path):
+def headless_gui(monkeypatch, tmp_path):
+    """play_gui on SDL's dummy driver; yields ``(pygame, apps)``, apps started so far."""
     monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
     monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
-    monkeypatch.chdir(tmp_path)  # play_gui writes watchdog.log to the cwd
+    monkeypatch.chdir(tmp_path)  # a triggered watchdog writes watchdog.log to the cwd
     pygame = pytest.importorskip("pygame")
-    waits: list[int] = []
-    monkeypatch.setattr(pygame.time, "wait", lambda ms: waits.append(ms) or 0)
-    # animate_drop times its frames with pygame.time.get_ticks() and polls
-    # events once per frame, so on a real clock the number of polls (and with
-    # it the scripted click sequence below) depends on the machine's speed.
-    # A clock that advances a fixed step per read makes it deterministic.
-    ticks = itertools.count(0, _FAKE_TICK_MS)
-    monkeypatch.setattr(pygame.time, "get_ticks", lambda: next(ticks))
-    yield pygame, waits
-    # play_gui reconfigures the root logger with a FileHandler; close it so
-    # the temporary directory can be removed on Windows.
+    from pefforza.cli import play_gui
+
+    apps = []
+
+    class RecordedApp(play_gui.GameApp):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            apps.append(self)
+
+    monkeypatch.setattr(play_gui, "GameApp", RecordedApp)
+    yield pygame, apps
     root = logging.getLogger()
     for handler in list(root.handlers):
         if isinstance(handler, logging.FileHandler):
@@ -101,47 +100,87 @@ def headless_pygame(monkeypatch, tmp_path):
             handler.close()
 
 
-def _click_script(pygame, max_calls: int = 400):
-    """Fake ``pygame.event.get``: hover + click each column in turn, then QUIT."""
-    from pefforza.cli.play_gui import SQUARESIZE
-
-    calls = itertools.count()
-    columns = itertools.cycle(range(COLS))
-
-    def fake_get(*_args, **_kwargs):
-        if next(calls) >= max_calls:
-            return [pygame.event.Event(pygame.QUIT)]
-        x = next(columns) * SQUARESIZE + SQUARESIZE // 2
-        return [
-            pygame.event.Event(pygame.MOUSEMOTION, pos=(x, 10)),
-            pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(x, 10), button=1),
-        ]
-
-    return fake_get
-
-
 @pytest.mark.parametrize("animate", [False, True])
-def test_gui_full_game_reaches_game_over(headless_pygame, monkeypatch, animate):
-    pygame, waits = headless_pygame
+def test_gui_full_game_stays_open_until_the_player_leaves(headless_gui, monkeypatch, animate):
+    """A whole game through main(): real event loop, renderer and AI process."""
+    pygame, apps = headless_gui
     from pefforza.cli import play_gui
 
-    monkeypatch.setattr(pygame.event, "get", _click_script(pygame))
+    keys = itertools.cycle(range(pygame.K_1, pygame.K_7 + 1))
+    results = []
+    deadline = time.monotonic() + 60
+
+    def fake_get(*_args, **_kwargs):
+        assert time.monotonic() < deadline, "the game never finished"
+        app = apps[0]
+        if app.session.game_over:
+            # The result must survive further frames: no timer closes the window.
+            results.append(app.session.status)
+            if len(results) > 5:
+                return [pygame.event.Event(pygame.QUIT)]
+            return []
+        return [pygame.event.Event(pygame.KEYDOWN, key=next(keys))]
+
+    monkeypatch.setattr(pygame.event, "get", fake_get)
     argv = ["--difficulty", "medium", "--seed", "0"]
     if not animate:
         argv.append("--no-animate")
     assert play_gui.main(argv) == 0
-    # The game-over screen is held with pygame.time.wait before returning.
-    assert waits, "game never reached the game-over screen"
-    assert os.path.exists("watchdog.log")
+    assert len(set(results)) == 1
+    assert apps[0].worker.error is None
+    assert not os.path.exists("watchdog.log")  # medium always blocks
 
 
-def test_gui_quit_event_exits(headless_pygame, monkeypatch):
-    pygame, waits = headless_pygame
+def test_gui_quit_event_exits(headless_gui, monkeypatch):
+    pygame, apps = headless_gui
     from pefforza.cli import play_gui
 
-    monkeypatch.setattr(pygame.event, "get", _click_script(pygame, max_calls=0))
-    assert play_gui.main(["--difficulty", "easy", "--no-animate"]) == 0
-    assert waits == []
+    monkeypatch.setattr(pygame.event, "get", lambda: [pygame.event.Event(pygame.QUIT)])
+    assert play_gui.main(["--difficulty", "easy", "--lessons"]) == 0
+    assert apps[0].lesson_index == 0
+    assert not apps[0].session.game_over
+
+
+def test_gui_reports_an_ignored_threat(headless_gui, monkeypatch):
+    """The watchdog still runs on the moves of the worker process."""
+    pygame, apps = headless_gui
+    from pefforza.cli import play_gui
+
+    class IgnoresThreats:
+        active_difficulty = "easy"
+        error = None
+        busy = False
+
+        def __init__(self, *_args, **_kwargs):
+            self.replies = iter((6, 6, 5))
+
+        def request(self, _board, _player):
+            self.busy = True
+
+        def poll(self):
+            self.busy = False
+            return next(self.replies)
+
+        def cancel(self):
+            self.busy = False
+
+        close = cancel
+
+    monkeypatch.setattr(play_gui, "OpponentWorker", IgnoresThreats)
+    keys = iter((pygame.K_1, pygame.K_2, pygame.K_3))
+    frames = itertools.count()
+
+    def fake_get(*_args, **_kwargs):
+        if next(frames) > 20:
+            return [pygame.event.Event(pygame.QUIT)]
+        key = next(keys, None)
+        return [] if key is None else [pygame.event.Event(pygame.KEYDOWN, key=key)]
+
+    monkeypatch.setattr(pygame.event, "get", fake_get)
+    assert play_gui.main(["--no-animate"]) == 0
+    assert "Watchdog" in apps[0].notice
+    with open("watchdog.log", encoding="utf-8") as log:
+        assert "Human could win at column 3, AI played 5" in log.read()
 
 
 def test_watchdog_flags_an_ignored_block():

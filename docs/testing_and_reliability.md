@@ -55,6 +55,9 @@ x86_64) and runs the same check on each.
 | [test_board_validation.py](../tests/test_board_validation.py) | Reading validation | Gravity, counts, outcomes, transitions, new-game detection. |
 | [test_play_physical.py](../tests/test_play_physical.py) | AR assistant | Decision path, debouncing, main loop with a fake camera. |
 | [test_game_loops.py](../tests/test_game_loops.py) | CLI and GUI | Full games end to end, watchdog diagnostics. |
+| [test_gui.py](../tests/test_gui.py), [test_gui_game.py](../tests/test_gui_game.py) | Desktop playground | Every control during search, animation and after the game; undo, hints, winning cells; the real worker process: cancellation, crash, illegal or late answers, start-up allowance. |
+| [test_lessons.py](../tests/test_lessons.py) | Tactical lessons | Each position is reachable and its answer set is complete, by trying every move and reply. |
+| [test_camera_reliability.py](../tests/test_camera_reliability.py), [test_terminal_game.py](../tests/test_terminal_game.py), [test_search_inputs.py](../tests/test_search_inputs.py) | Failure paths | Stale results never drawn over a newer board, devices released, agents isolated from the real board, malformed boards refused. |
 | [test_cli.py](../tests/test_cli.py), [test_diagnose.py](../tests/test_diagnose.py), [test_voice.py](../tests/test_voice.py) | Entrypoints, diagnostics, speech | `--help` smoke tests, diagnostic loop, voice queue lifecycle. |
 
 ### Measuring perfect play

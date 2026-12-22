@@ -9,6 +9,10 @@ Two capture modes share one analysis path:
   (hands and falling tokens never reach the AI). New recommendations are
   announced once, by voice when ``--voice`` is on.
 
+The AI searches in a separate process, so the camera picture keeps moving
+while it thinks. A result that no longer matches the analyzed board (new
+reading, reset, quit) is dropped, never drawn.
+
 Calibration locates the board automatically (press ENTER to accept the
 outline, or click the 4 corners), and every validated reading re-fits the
 color thresholds to the current lighting. Press 'r' to reset board tracking
@@ -28,7 +32,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -38,10 +42,10 @@ import numpy as np
 from pefforza.agent.difficulty import (
     DEFAULT_DIFFICULTY,
     DIFFICULTY_NAMES,
-    build_opponent,
     describe_difficulties,
 )
 from pefforza.agent.evaluate import Agent
+from pefforza.cli.gui_game import OpponentWorker
 from pefforza.constants import DEFAULT_MODEL_PATH
 from pefforza.rules import (
     Board,
@@ -56,7 +60,7 @@ from pefforza.vision.validation import BoardStateValidator
 logger = logging.getLogger(__name__)
 
 Grid = Board
-AnalysisKind = Literal["rejected", "resynced", "game_over", "wait", "move"]
+AnalysisKind = Literal["rejected", "resynced", "game_over", "wait", "think", "move"]
 
 DEFAULT_STABLE_FRAMES = 8
 DEFAULT_RELOCALIZE_INTERVAL = 15
@@ -76,18 +80,21 @@ class Analysis:
     message: str
     display_col: int | None = None
     winner: int = 0
+    # Only for ``kind == "think"``: the board as the agent sees it (1 = self).
+    agent_view: Grid | None = field(default=None, compare=False, repr=False)
 
 
 class PhysicalAssistant:
     """Turn validated board readings (vision view: 1 = red, 2 = yellow) into advice.
 
     Pure logic - no camera, window, or audio - so the whole decision path is
-    unit-testable with synthetic grids.
+    unit-testable with synthetic grids. :meth:`assess` decides what a reading
+    means without searching; :meth:`analyze` also asks ``agent`` for the move.
     """
 
     def __init__(
         self,
-        agent: Agent,
+        agent: Agent | None = None,
         *,
         ai_is_red: bool,
         validator: BoardStateValidator | None = None,
@@ -103,7 +110,8 @@ class PhysicalAssistant:
     def reset(self) -> None:
         self.validator.reset()
 
-    def analyze(self, grid: Grid) -> Analysis:
+    def assess(self, grid: Grid) -> Analysis:
+        """Validate a reading; ``kind == "think"`` means the AI is to move."""
         check = self.validator.accept(grid)
         if not check.ok:
             # A misread (hand occlusion, mid-drop token, glare) must never
@@ -131,12 +139,21 @@ class PhysicalAssistant:
 
         # Agents always see themselves as player 1.
         agent_view = grid.copy() if self.ai_is_red else swap_perspective(grid)
-        valid = available_columns(agent_view)
-        col = int(self.agent(agent_view, 1, valid))
+        thinking = "AI is thinking..." if resync is None else f"{resync} AI is thinking..."
+        return Analysis("think", thinking, agent_view=agent_view)
+
+    def analyze(self, grid: Grid) -> Analysis:
+        """:meth:`assess`, then ask the agent for the move if it is its turn."""
+        result = self.assess(grid)
+        if result.kind != "think" or result.agent_view is None:
+            return result
+        if self.agent is None:
+            raise ValueError("analyze() needs an agent; use assess() without one")
+        valid = available_columns(result.agent_view)
+        col = int(self.agent(result.agent_view, 1, valid))
         if col not in valid:
             col = valid[0]
-        ready = "AI move ready." if resync is None else f"{resync} AI move ready."
-        return Analysis("move", ready, display_col=col)
+        return Analysis("move", result.message.replace("is thinking...", "move ready."), col)
 
 
 class StableGridFilter:
@@ -268,20 +285,19 @@ def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
 
     cap = cv2.VideoCapture(args.camera)
-    if not cap.isOpened():
-        logger.error("Could not open webcam at index %d.", args.camera)
-        return 2
-
-    voice = _make_voice(args.voice)
+    voice = None
+    # Starts its process on the first request only.
+    worker = OpponentWorker(args.difficulty, seed=args.seed, model_path=args.model)
     try:
+        if not cap.isOpened():
+            logger.error("Could not open webcam at index %d.", args.camera)
+            return 2
+        voice = _make_voice(args.voice)
         ai_is_red = (args.ai_color == "red") if args.ai_color else _prompt_ai_color()
         ai_color_name = "RED" if ai_is_red else "YELLOW"
         print(f"AI will play as {ai_color_name} at difficulty: {args.difficulty}")
 
-        assistant = PhysicalAssistant(
-            build_opponent(args.difficulty, seed=args.seed, model_path=args.model),
-            ai_is_red=ai_is_red,
-        )
+        assistant = PhysicalAssistant(ai_is_red=ai_is_red)
         stable = StableGridFilter(args.stable_frames)
         detector = BoardDetector()
 
@@ -301,26 +317,32 @@ def main(argv: list[str] | None = None) -> int:
         game_over_message: str | None = None
         frame_index = 0
 
-        def analyze(grid: Grid, warped) -> None:
-            result = assistant.analyze(grid)
-            # A validated reading is ground truth for the current lighting:
-            # re-fit the color thresholds to it (committed only if the new
-            # profile reproduces this exact reading).
-            if (
-                result.kind != "rejected"
-                and warped is not None
-                and detector.adapt_colors(warped, grid)
-            ):
-                logger.debug("Color thresholds adapted to the current lighting.")
-            report(result)
+        def discard_pending() -> None:
+            # An idle worker is kept: its process has the book loaded and the
+            # solver's table warm.
+            if worker.busy:
+                worker.cancel()
 
-        def report(result: Analysis) -> None:
+        def analyze(grid: Grid, warped) -> None:
             nonlocal last_recommendation, game_over_message
+            result = assistant.assess(grid)
             if result.kind == "rejected":
                 print(result.message)
                 if not args.watch:
+                    # The user asked about this board and it could not be
+                    # read: an arrow for the previous one would mislead. In
+                    # watch mode a rejected reading is usually the hand that
+                    # is playing the recommended move, so the arrow stays.
+                    discard_pending()
+                    last_recommendation = None
                     print("Let the board settle and press SPACE again, or press 'r' to resync.")
                 return
+            # A validated reading is ground truth for the current lighting:
+            # re-fit the color thresholds to it (committed only if the new
+            # profile reproduces this exact reading).
+            if warped is not None and detector.adapt_colors(warped, grid):
+                logger.debug("Color thresholds adapted to the current lighting.")
+            discard_pending()
             last_recommendation = None
             game_over_message = None
             if result.kind == "game_over":
@@ -328,20 +350,26 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Game over: {result.message}")
                 if voice is not None:
                     voice.speak(result.message.capitalize())
-            elif result.kind == "move" and result.display_col is not None:
-                # The arrow is drawn in display space (the mirrored frame the
-                # grid was classified in); the human counts columns on the
-                # physical board, whose left-right order is the opposite.
-                last_recommendation = result.display_col
-                physical_col = detector.physical_col(result.display_col)
-                print(
-                    f"AI ({ai_color_name}, {args.difficulty}) "
-                    f"recommends physical column {physical_col + 1}"
-                )
-                if voice is not None:
-                    voice.play_move_commentary(physical_col)
-            else:
-                print(result.message)
+                return
+            print(result.message)
+            if result.agent_view is not None:
+                worker.request(result.agent_view, 1)
+
+        def recommend(display_col: int) -> None:
+            # The arrow is drawn in display space (the mirrored frame the
+            # grid was classified in); the human counts columns on the
+            # physical board, whose left-right order is the opposite.
+            nonlocal last_recommendation
+            last_recommendation = display_col
+            physical_col = detector.physical_col(display_col)
+            if worker.error:
+                logger.warning("%s", worker.error)
+            print(
+                f"AI ({ai_color_name}, {worker.active_difficulty}) "
+                f"recommends physical column {physical_col + 1}"
+            )
+            if voice is not None:
+                voice.play_move_commentary(physical_col)
 
         while True:
             ret, frame = cap.read()
@@ -354,6 +382,7 @@ def main(argv: list[str] | None = None) -> int:
             if key == ord("q"):
                 break
             if key == ord("r"):
+                discard_pending()
                 assistant.reset()
                 stable.reset()
                 last_recommendation = None
@@ -379,15 +408,24 @@ def main(argv: list[str] | None = None) -> int:
                     logger.info("Board moved; recalibrated automatically.")
                 grid, warped = detector.process_frame(frame)
                 if grid is None:
+                    discard_pending()
+                    last_recommendation = None
+                    game_over_message = None
                     print("Could not process board; check calibration.")
                 else:
                     print("\nDetected board:")
                     print(grid)
                     analyze(grid, warped)
 
+            # Polled only after a reset or a new reading was handled, so an old
+            # result can never be drawn over a newer board.
+            move = worker.poll()
+            if move is not None:
+                recommend(move)
+
             _put_text(
                 display,
-                f"AI: {ai_color_name} ({args.difficulty}) | {trigger}",
+                f"AI: {ai_color_name} ({worker.active_difficulty}) | {trigger}",
                 30,
                 0.7,
                 (0, 255, 0),
@@ -395,6 +433,8 @@ def main(argv: list[str] | None = None) -> int:
             )
             if detector.matrix is not None:
                 detector.draw_overlays(display)
+            if worker.busy:
+                _put_text(display, "AI is thinking...", 60, 1, (0, 255, 255), 2)
             if last_recommendation is not None:
                 detector.draw_move(display, last_recommendation)
                 recommended = detector.physical_col(last_recommendation) + 1
@@ -406,6 +446,7 @@ def main(argv: list[str] | None = None) -> int:
 
             cv2.imshow("Connect 4 - AI Assistant", display)
     finally:
+        worker.close()
         cap.release()
         cv2.destroyAllWindows()
         if voice is not None:

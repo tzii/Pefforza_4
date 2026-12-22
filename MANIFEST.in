@@ -3,3 +3,7 @@
 # [tool.setuptools.package-data] in pyproject.toml.
 include pefforza/agent/models/notebook_model.zip
 recursive-include pefforza/agent/data *
+# Source-distribution tests use the development preview; include its assets
+# and the separate installed-wheel verification script as well.
+recursive-include scripts *.py *.mjs *.html
+include tests/test_preview_motion.mjs

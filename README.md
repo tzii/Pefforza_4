@@ -48,8 +48,9 @@ hardware in a terminal or Pygame GUI.
   scenes only: the repository holds no real camera footage yet.
 - **Voice interaction** - non-blocking, fail-soft commentary via `pyttsx3`
   automatically disables itself if audio is unavailable.
-- **Three play modes** - terminal CLI, Pygame GUI, or an AR assistant for a
-  real board (on demand or continuously watching).
+- **Three play modes** - terminal CLI, a desktop playground with undo, hints
+  and six tactical lessons, or an AR assistant for a real board (on demand
+  or continuously watching).
 
 ## Quick start
 
@@ -251,13 +252,36 @@ python play_cli.py --difficulty medium --voice      # easier opponent + TTS
 python play_cli.py --difficulty neural --model my.zip
 ```
 
-### Pygame GUI
+### Desktop playground
 
 ```bash
 pefforza-gui --difficulty impossible
-# or, from a source checkout:
-python play_gui.py --difficulty impossible
+pefforza-gui --lessons                # six short tactical puzzles
+python play_gui.py                    # the same, from a source checkout
 ```
+
+![The desktop playground: the board, turn feedback, difficulty, hint, undo and lessons](https://raw.githubusercontent.com/tzii/Pefforza_4/main/assets/pefforza-playground.png)
+
+You play X (coral), the AI plays O (gold). The AI searches in its own
+process, so the window never freezes and every control works while it thinks.
+
+| Control | Action |
+|---|---|
+| Click a column, or `1`-`7` | Drop a piece |
+| Left / Right, then `Enter` or `Space` | Choose a column and drop |
+| `H` | Hint: a win, a block, or a move that avoids an immediate loss, with the reason |
+| `U` | Undo to your previous decision, even while the AI thinks or after the game |
+| `R` | New round |
+| `D` | Next difficulty (starts a new round) |
+| `L` / `N` | Lessons on or off / next lesson |
+| `Esc` | Quit |
+
+Hints look one reply ahead: they are a teaching aid, not a proof. The lessons
+cover the three ways to win, a block, a double threat and a move that must
+not be played; their answers are checked exhaustively in
+[`tests/test_lessons.py`](https://github.com/tzii/Pefforza_4/blob/main/tests/test_lessons.py).
+`--no-animate` turns off motion. If the chosen AI cannot be loaded or stops
+answering, the panel names the opponent that actually plays.
 
 ### Physical board (AR assistant)
 
@@ -272,6 +296,7 @@ outlined - press `ENTER` to accept it, or click its four corners (any order)
 to set them by hand. Then press `SPACE` to analyse the current board (or use
 `--watch` to analyse continuously: a reading is used once it has been
 stable for a few frames, and each new recommendation is announced once).
+The picture keeps moving while the AI thinks.
 `r` resets board tracking, `q` quits. Every reading is validated (gravity,
 turn order, game history) before the AI sees it, and validated readings
 re-fit the color thresholds to the current lighting.

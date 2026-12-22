@@ -82,8 +82,9 @@ labels into an interactive, challenging opponent.
   (`pyttsx3`) comments on the AI's moves in real time.
 * **Three ways to play**:
   1. **Terminal (CLI)** for a quick text game.
-  2. **Pygame GUI** with smooth falling-token animations and a *watchdog*
-     that logs any obvious tactical mistake by the AI.
+  2. **Desktop playground** (Pygame) with undo, explained hints, six
+     tactical lessons and a *watchdog* that logs any obvious tactical
+     mistake by the AI.
   3. **Augmented-reality assistant** for a physical board, on demand (SPACE)
      or continuously (`--watch`), drawing the recommended column on the live
      camera feed.

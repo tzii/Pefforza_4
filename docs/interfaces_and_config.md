@@ -15,7 +15,7 @@ After `pip install -e .` (or a wheel install) the console scripts are on the
 | Command | Purpose | Key arguments | Implementation |
 |:---|:---|:---|:---|
 | `pefforza-cli` / `python play_cli.py` | Text game in the terminal | `--difficulty` (easy, medium, hard, impossible, neural), `--voice`, `--model`, `--seed` | [play_cli.py](../pefforza/cli/play_cli.py) |
-| `pefforza-gui` / `python play_gui.py` | Pygame game | `--difficulty`, `--no-animate`, `--model`, `--seed` | [play_gui.py](../pefforza/cli/play_gui.py) |
+| `pefforza-gui` / `python play_gui.py` | Desktop playground: undo, hints, lessons | `--difficulty`, `--lessons`, `--no-animate`, `--model`, `--seed` | [play_gui.py](../pefforza/cli/play_gui.py) |
 | `pefforza-physical` / `python play_physical.py` | AR assistant for a physical board | `--difficulty`, `--ai-color` (red, yellow), `--camera`, `--watch`, `--stable-frames`, `--voice`/`--no-voice`, `--auto-relocalize`/`--no-auto-relocalize`, `--model`, `--seed` | [play_physical.py](../pefforza/cli/play_physical.py) |
 | `python main.py` | Continuous AR assistant (= `pefforza-physical --watch --voice --ai-color yellow`) | any `pefforza-physical` argument, e.g. `--no-voice` | [main.py](../main.py) |
 | `python -m pefforza.vision.diagnose` | Live vision diagnostics | `--camera`, `--flip` | [diagnose.py](../pefforza/vision/diagnose.py) |

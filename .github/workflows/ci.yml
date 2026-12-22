@@ -70,6 +70,9 @@ jobs:
       - name: Mypy (type check)
         run: python -m mypy
 
+      - name: Browser preview (Node)
+        run: node --test tests/test_preview_motion.mjs
+
       - name: Pytest
         run: python -m pytest --cov=pefforza --cov-report=term-missing
         env:
@@ -185,6 +188,7 @@ jobs:
           python -m venv .venv-dist-test
           .venv-dist-test/bin/pip install --upgrade pip
           .venv-dist-test/bin/pip install dist/*.whl
+          .venv-dist-test/bin/pip check
 
       # Run outside the checkout: `python -c` and `python -m` put the current
       # directory first on sys.path, which would import the source tree
@@ -198,6 +202,7 @@ jobs:
           "$venv/pefforza-physical" --help
           "$venv/python" -c "import pefforza, pathlib; assert 'site-packages' in pathlib.Path(pefforza.__file__).parts, pefforza.__file__"
           "$venv/python" "$GITHUB_WORKSPACE/scripts/check_csolver.py"
+          "$venv/python" -I "$GITHUB_WORKSPACE/scripts/smoke_wheel.py"
           "$venv/python" -c "from pefforza.constants import DEFAULT_MODEL_PATH; assert DEFAULT_MODEL_PATH.is_file(), DEFAULT_MODEL_PATH"
           "$venv/python" -c "from pefforza.agent.search import default_book; book = default_book(); assert book is not None and len(book) > 100000"
           "$venv/python" -c "from pefforza.scorecard.tromp import load_tromp; assert len(load_tromp()) == 67557"

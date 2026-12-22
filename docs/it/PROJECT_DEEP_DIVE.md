@@ -84,8 +84,9 @@ solver per creare un avversario interattivo e stimolante.
   (`pyttsx3`) commenta in tempo reale le mosse dell'IA.
 * **Tre modalità di gioco**:
   1. **Terminale (CLI)** per una partita veloce testuale.
-  2. **GUI Pygame** con animazioni fluide di caduta e un *watchdog* che
-     registra ogni errore tattico evidente dell'IA.
+  2. **Gioco desktop** (Pygame) con annulla, suggerimenti spiegati, sei
+     lezioni di tattica e un *watchdog* che registra ogni errore tattico
+     evidente dell'IA.
   3. **Assistente in realtà aumentata** per la scacchiera fisica, su
      richiesta (SPAZIO) o continuo (`--watch`), che disegna la colonna
      consigliata sul feed live della camera.
