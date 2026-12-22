@@ -39,6 +39,9 @@ generate (`pefforza/scorecard/tromp.py`):
 - **Exact solver**: on a fixed sample, the solver's proven win/draw/loss
   must match the label (`tromp.solver.*`), and proofs that do not finish
   within the move budget are counted, not hidden.
+- **Moves**: walking back from the labels with the rules alone gives every
+  move's win/draw/loss in 12,574 earlier positions; the tiers' moves there
+  must keep the value (`tromp.moves.*`).
 
 In the attribute order of `connect-4.names`, `a1..a6` is the first column
 from the bottom up, then `b1..b6`, and so on.

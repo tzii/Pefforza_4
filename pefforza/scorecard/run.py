@@ -33,7 +33,7 @@ from pefforza.scorecard.perft import OEIS_A212693, OEIS_URL, count_positions
 from pefforza.scorecard.pons import DATASET_DIR as PONS_DIR
 from pefforza.scorecard.pons import pons_metrics
 from pefforza.scorecard.tromp import ARCHIVE as TROMP_ARCHIVE
-from pefforza.scorecard.tromp import tromp_metrics
+from pefforza.scorecard.tromp import graded_positions, tromp_metrics
 
 logger = logging.getLogger(__name__)
 
@@ -55,10 +55,11 @@ SOURCES = ("line", "random")
 
 # Populations on which the tier must keep the game value on every move
 # (AGENTS.md: changes to the search or the book keep `impossible` at 100% on
-# the oracle's game lines). Each gets a check, which compare judges on any
+# the oracle's game lines), and the openings John Tromp's database can judge,
+# which the book answers. Each gets a check, which compare judges on any
 # machine and whatever the clock did; the rate alone is not judged across
 # machines once a move depended on the clock.
-EVERY_MOVE_PRESERVING = ("oracle.line.impossible",)
+EVERY_MOVE_PRESERVING = ("oracle.line.impossible", "tromp.moves.impossible")
 
 # Metrics this scorecard no longer produces, by name prefix, and why. Compare
 # reports their disappearance as "retired" with the reason, not as a
@@ -86,6 +87,9 @@ class Profile:
     impossible_budget: float = IMPOSSIBLE_TIME_BUDGET
     # Solve every n-th position of Tromp's database (None: skip the database).
     tromp_stride: int | None = None
+    # Grade each named tier's moves on every n-th earlier position whose moves
+    # that database can judge (empty: skip them).
+    tromp_move_strides: tuple[tuple[str, int], ...] = ()
     # Solve every n-th position of each named Pons set (empty: skip them, and
     # skip the download they need).
     pons_strides: tuple[tuple[str, int], ...] = ()
@@ -115,6 +119,11 @@ FULL_HELDOUT_STRIDES = (
     ("easy", 1),
 )
 
+# `impossible` answers these from its book in under a millisecond, so it gets
+# all of them; `hard` searches for about 0.15 s each. `neural` is left out: its
+# network was trained on some of these positions.
+FULL_TROMP_MOVE_STRIDES = (("impossible", 1), ("hard", 40))
+
 
 PROFILES: dict[str, Profile] = {
     # Every tier as shipped; CI runs this on every pull request. The exact
@@ -125,6 +134,7 @@ PROFILES: dict[str, Profile] = {
         perft_max_ply=10,
         tiers=ORACLE_TIERS,
         tromp_stride=675,
+        tromp_move_strides=FULL_TROMP_MOVE_STRIDES,
         pons_strides=FULL_PONS_STRIDES,
         heldout_strides=FULL_HELDOUT_STRIDES,
     ),
@@ -136,6 +146,7 @@ PROFILES: dict[str, Profile] = {
         oracle_stride=40,
         impossible_budget=0.2,
         tromp_stride=20_000,
+        tromp_move_strides=(("impossible", 100),),
         heldout_strides=(("impossible", 300), ("medium", 30)),
     ),
 }
@@ -315,6 +326,32 @@ def _heldout_metrics(profile: Profile) -> dict[str, dict[str, object]]:
     return metrics
 
 
+def _tromp_move_metrics(profile: Profile) -> dict[str, dict[str, object]]:
+    """The tiers' opening moves, judged by Tromp's database (``graded_positions``)."""
+    everything = graded_positions()
+    metrics: dict[str, dict[str, object]] = {}
+    for tier, stride in profile.tromp_move_strides:
+        prefix = f"tromp.moves.{tier}"
+        graded = _graded_metrics(prefix, tier, list(everything[::stride]), profile)
+        # Every position is critical, win/draw/loss labels cannot tell the
+        # fastest win from a slower one, and percentiles of sub-millisecond
+        # book lookups would be judged on timer noise (the maximum stays).
+        for name in (
+            "value_preserving_critical",
+            "exactly_optimal",
+            "latency_p50",
+            "latency_p95",
+            "latency_p99",
+        ):
+            graded.pop(f"{prefix}.{name}", None)
+        metrics.update(graded)
+        metrics[f"{prefix}.sample"] = {
+            "kind": "info",
+            "value": {"stride": stride, "of": len(everything)},
+        }
+    return metrics
+
+
 def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
     started = dt.datetime.now(dt.timezone.utc)
     clock = time.perf_counter()
@@ -325,6 +362,8 @@ def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
         metrics.update(
             tromp_metrics(stride=profile.tromp_stride, time_budget=profile.impossible_budget)
         )
+    if profile.tromp_move_strides:
+        metrics.update(_tromp_move_metrics(profile))
     if profile.pons_strides:
         metrics.update(
             pons_metrics(strides=dict(profile.pons_strides), time_budget=profile.impossible_budget)

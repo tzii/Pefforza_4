@@ -43,7 +43,7 @@ x86_64) and runs the same check on each.
 | [test_csolver.py](../tests/test_csolver.py) | Compiled search core | Same scores **and node counts** as the Python search on oracle and held-out positions (with a colliding 2^10 table and a 2^16 one), same `analyze` and `solve_root` decisions, node limits, deadlines, GIL release and refusal of concurrent calls, argument validation, backend selection, a broken extension logged. Skips without the extension unless `PEFFORZA_REQUIRE_CSOLVER=1` (set in CI). |
 | [test_opening_book.py](../tests/test_opening_book.py) | Opening book | Format round trip, mirrored lookups, corruption handling, **closure** (following its own book the AI never leaves it before ply 17, whatever the opponent plays), tier wiring. |
 | [test_oracle.py](../tests/test_oracle.py) | Exact oracle | Well-formed set, **every book move exactly optimal** against independent scores, `impossible` perfect on the endgame slice, CLI. |
-| [test_tromp.py](../tests/test_tromp.py) | External ground truth | Dataset checksums are enforced (a changed file is refused), the `.Z` decoder round-trips and rejects corrupt streams, row parsing rejects floating stones and won positions, Tromp's 67,557 positions are exactly the set Pefforza's rules generate, the book agrees with every label it covers, and a wrong book value or a wrong proof is counted. |
+| [test_tromp.py](../tests/test_tromp.py) | External ground truth | Dataset checksums are enforced (a changed file is refused), the `.Z` decoder round-trips and rejects corrupt streams, row parsing rejects floating stones and won positions, Tromp's 67,557 positions are exactly the set Pefforza's rules generate, the book agrees with every label it covers, and a wrong book value or a wrong proof is counted. The move labels walked back from the database agree with a plain search and with the book. |
 | [test_pons.py](../tests/test_pons.py) | External ground truth | Pons' sets are pinned by checksum and not shipped; move-sequence parsing rejects illegal and finished games; the download is verified, cached, re-fetched when the cache is corrupt and refused when the bytes differ (against a local HTTP server, no internet); the per-set metrics count exact, wrong and unfinished proofs (on synthetic sets, since the real files may not be redistributed). |
 | [test_scorecard.py](../tests/test_scorecard.py) | Scorecard | Wilson intervals, perft against OEIS A212693, move provenance of `impossible`, every compare rule (deterministic, clock-dependent, removed and retired metrics), README rendering and `--check`, the CLI end to end. |
 | [test_heldout.py](../tests/test_heldout.py) | Leakage check | No held-out position, up to mirroring, is on the book's lines, in the network's training set or in the oracle, and the set records the bundled book, oracle, training set and model; every kind of overlap, a stale record and a retrained model are each caught; the training-key file format; `evaluate --oracle-set heldout`. |
@@ -77,7 +77,7 @@ python -m pefforza.agent.evaluate --oracle --difficulty impossible
 
 `python -m pefforza.scorecard` measures every claim at once and writes
 `scorecard.json`: perft against [OEIS A212693](https://oeis.org/A212693),
-the rules, opening book and exact solver against John Tromp's 8-ply
+the rules, opening book, exact solver and opening moves against John Tromp's 8-ply
 database (UCI #26, shipped unmodified in
 `pefforza/scorecard/ground-truth/uci-connect-4/` with its CC BY 4.0
 notice and checksum), the exact solver and the book against Pascal Pons'

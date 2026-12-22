@@ -223,6 +223,12 @@ def test_smoke_scorecard_has_meta_and_metrics(smoke_card):
     assert "oracle.random.medium.exactly_optimal" in metrics
     assert metrics["tromp.positions_match_rules"]["value"] is True
     assert metrics["tromp.solver.wrong"]["value"] == 0
+    assert metrics["tromp.moves.impossible.every_move_preserving"]["value"] is True
+    assert metrics["tromp.moves.impossible.value_preserving"]["n"] == 126  # every 100th
+    assert metrics["tromp.moves.impossible.sample"]["value"] == {"stride": 100, "of": 12_574}
+    assert "tromp.moves.impossible.exactly_optimal" not in metrics  # labels are win/draw/loss
+    assert "tromp.moves.impossible.latency_max" in metrics
+    assert "tromp.moves.impossible.latency_p99" not in metrics  # only timer noise
     assert metrics["heldout.disjoint"]["value"] is True
     assert metrics["heldout.impossible.value_preserving"]["n"] == 10  # every 300th
     assert metrics["heldout.medium.sample"]["value"] == {"stride": 30, "of": 3000}
@@ -465,6 +471,10 @@ def test_render_fills_every_block_present(smoke_card):
     rendered = render_text(text, smoke_card)
     assert "| `impossible` |" in rendered and "middle" in rendered
     assert "Tromp's database[^tromp], 67,557 positions | pass |" in rendered
+    assert (
+        "| `impossible`: moves that keep the win/draw/loss value | every 100th of 12,574 "
+        "earlier positions Tromp's database can judge | 126/126 = 100%"
+    ) in rendered
     assert "\r\n| Check | Against | Result |\r\n" in rendered  # keeps CRLF files CRLF
     only_ground_truth = render_text(f"{begin}\n{end}\n", smoke_card)
     assert "| Tier |" not in only_ground_truth
