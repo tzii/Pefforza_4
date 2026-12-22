@@ -30,6 +30,11 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
   position up to ply 8 — including all 67,557 positions of John Tromp's
   8-ply database — so joining a game in progress up to ply 8 plays
   perfectly in under a millisecond.
+- The scorecard grades opening moves against John Tromp's database
+  (`tromp.moves.*`): in the 12,574 positions before ply 8 where his labels
+  and the rules alone settle every move, `impossible` must keep the
+  win/draw/loss value every time. Unlike the oracle, these labels do not
+  come from the solver that built the opening book.
 - ONNX export and PyTorch-free `neural` inference (`pefforza.agent.onnx_export`,
   optional extra `pip install -e ".[onnx]"`): export any SB3 checkpoint with
   `python -m pefforza.agent.onnx_export` and pass `--model path/to/model.onnx`

@@ -233,6 +233,23 @@ def ground_truth_block(card: dict[str, Any]) -> str:
             f"{cell('tromp.solver.unfinished')} did not finish within the budget and "
             f"{cell('tromp.solver.wrong')} were proven wrong."
         )
+    for tier in _TIERS:
+        prefix = f"tromp.moves.{tier}"
+        moves = metrics.get(f"{prefix}.sample", {}).get("value")
+        if moves is None:
+            continue
+        stride, total = moves.get("stride"), moves.get("of")
+        which = f"all {total:,}" if stride == 1 else f"every {_ordinal(stride)} of {total:,}"
+        table.append(
+            f"| `{tier}`: moves that keep the win/draw/loss value | {which} earlier positions "
+            f"Tromp's database can judge | {cell(f'{prefix}.value_preserving')} |"
+        )
+    if any(name.startswith("tromp.moves.") for name in metrics):
+        notes.append(
+            "The earlier positions are those before ply 8 where the database and the rules "
+            "alone settle every move's value, at least one move loses value and neither side "
+            "can win at once."
+        )
     if "pons.book.exact_match" in metrics:
         table.append(
             "| Opening book: exact score of the benchmark positions it holds | "

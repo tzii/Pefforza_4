@@ -5,7 +5,15 @@ player has won and the next move is not forced, one per mirror pair, with
 the game-theoretic value for the first player, who is to move. It was
 computed by John Tromp in 1995, long before Pefforza, so agreeing with it
 checks the rules, the opening book and the exact solver against
-independent work. Provenance, license and checksum:
+independent work.
+
+The labels also grade *moves*: a position before ply 8 has a known value once
+the values of the positions its moves lead to are known, so walking back from
+the database with the rules alone gives every move's win/draw/loss for the
+positions :func:`graded_positions` returns. Nothing computed by Pefforza's
+search, its book or the native solver takes part in those labels.
+
+Provenance, license and checksum:
 ``pefforza/scorecard/ground-truth/uci-connect-4/README.md``.
 """
 
@@ -20,6 +28,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from pefforza.agent.oracle import OraclePosition
 from pefforza.agent.search.bitboard import (
     BOARD_MASK,
     BOTTOM_MASK,
@@ -213,6 +222,104 @@ def unforced_positions(ply: int = PLY) -> frozenset[int]:
     return frozenset(keys)
 
 
+# ------------------------------------------------- values before the database
+
+
+def _immediate_wins(position: BitPosition) -> tuple[int, int]:
+    """Cells where the side to move, and its opponent, would win at once."""
+    playable = (position.mask + BOTTOM_MASK) & BOARD_MASK
+    opponent = position.current ^ position.mask
+    return (
+        compute_winning_positions(position.current, position.mask) & playable,
+        compute_winning_positions(opponent, position.mask) & playable,
+    )
+
+
+class _BackedUpValues:
+    """Win/draw/loss up to ply 8, from the database labels and the rules alone.
+
+    A value is None when it depends on a position the database leaves out:
+    one with a forced move, where the side to move must block.
+    """
+
+    def __init__(self, labels: dict[int, int]) -> None:
+        self._labels = labels  # canonical key -> value for the side to move
+        self._known: dict[int, int | None] = {}
+
+    def value(self, position: BitPosition) -> int | None:
+        """1 win, 0 draw, -1 loss for the side to move, or None if unknown."""
+        key = position.canonical_key
+        if key not in self._known:
+            self._known[key] = self._derive(position)
+        return self._known[key]
+
+    def _derive(self, position: BitPosition) -> int | None:
+        own, threats = _immediate_wins(position)
+        if own:
+            return 1
+        if threats.bit_count() >= 2:
+            return -1  # only one of them can be blocked
+        if position.moves >= PLY:
+            return self._labels.get(position.canonical_key)
+        values = [v for v in self.move_values(position) if v != _FULL]
+        if 1 in values:
+            return 1  # one winning move settles it, whatever the unknown ones are
+        known = [v for v in values if v is not None]
+        return max(known) if len(known) == len(values) else None
+
+    def move_values(self, position: BitPosition) -> list[int | None]:
+        """Each column's value for the side to move; ``_FULL`` if unplayable."""
+        out: list[int | None] = []
+        for col in range(COLS):
+            if not position.can_play(col):
+                out.append(_FULL)
+                continue
+            child = position.played(col)
+            if child.previous_player_won:
+                out.append(1)
+            else:
+                value = self.value(child)
+                out.append(None if value is None else -value)
+        return out
+
+
+_FULL = -2  # marks a full column in ``move_values``; no game value
+
+
+@lru_cache(maxsize=1)
+def graded_positions() -> tuple[OraclePosition, ...]:
+    """Every position before ply 8 where the database can judge a real choice.
+
+    One per mirror pair, in play order, with ``scores`` holding win/draw/loss
+    (1/0/-1) instead of exact scores. Kept are the positions where
+
+    * every move's value follows from the database and the rules,
+    * at least one move loses value, and
+    * neither side can win at once, since the tactical safety net answers
+      those without asking the engine.
+    """
+    values = _BackedUpValues({row.position.canonical_key: row.value for row in load_tromp()})
+    kept: list[OraclePosition] = []
+    empty = BitPosition.empty()
+    level: dict[int, tuple[tuple[int, ...], BitPosition]] = {empty.canonical_key: ((), empty)}
+    for _ in range(PLY):
+        following: dict[int, tuple[tuple[int, ...], BitPosition]] = {}
+        for moves, position in level.values():
+            for col in position.legal_columns(center_first=False):
+                child = position.played(col)
+                if not child.previous_player_won:
+                    following.setdefault(child.canonical_key, ((*moves, col), child))
+            if any(_immediate_wins(position)):
+                continue
+            by_column = values.move_values(position)
+            playable = {v for v in by_column if v != _FULL}
+            if None not in playable and len(playable) > 1:
+                scores = tuple(None if v == _FULL else v for v in by_column)
+                kept.append(OraclePosition(moves=moves, scores=scores, source="tromp"))
+        level = following
+    return tuple(kept)
+
+
 # ----------------------------------------------------------------- metrics
 
 
@@ -295,6 +402,7 @@ __all__ = [
     "EXPECTED_POSITIONS",
     "SOURCE_URL",
     "TrompPosition",
+    "graded_positions",
     "load_tromp",
     "parse",
     "tromp_metrics",

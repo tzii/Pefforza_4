@@ -9,12 +9,16 @@ from pathlib import Path
 import pytest
 
 from pefforza.agent.search import BitPosition
-from pefforza.agent.search.book import OpeningBook
+from pefforza.agent.search.bitboard import compute_winning_positions
+from pefforza.agent.search.book import OpeningBook, default_book
 from pefforza.agent.search.perfect import PerfectResult
+from pefforza.rules import available_columns
 from pefforza.scorecard.datasets import DatasetError, recorded_sha256, verified_bytes
+from pefforza.scorecard.grading import grade, instrumented_impossible, is_critical
 from pefforza.scorecard.tromp import (
     ARCHIVE,
     EXPECTED_POSITIONS,
+    graded_positions,
     load_tromp,
     parse,
     tromp_metrics,
@@ -188,3 +192,78 @@ def test_a_wrong_proof_is_counted(monkeypatch):
     metrics = tromp_metrics(stride=10**9, time_budget=0.05)
     assert metrics["tromp.solver.wrong"]["value"] == (first.value != 0)
     assert metrics["tromp.solver.sample"]["value"]["wrong_lines"] == ([1] if first.value else [])
+
+
+# ------------------------------------------------- moves before the database
+
+
+def _bitposition(position) -> BitPosition:
+    result = BitPosition.empty()
+    for col in position.moves:
+        result = result.played(col)
+    return result
+
+
+def test_graded_positions_are_real_choices_counted_once():
+    positions = graded_positions()
+    assert len(positions) == 12_574
+    assert len({_bitposition(p).canonical_key for p in positions}) == len(positions)
+    for position in positions:
+        assert 2 <= position.ply <= 7
+        assert is_critical(position)
+        assert set(position.scores) <= {1, 0, -1, None}
+
+
+def test_backed_up_values_agree_with_a_plain_search():
+    """The labels against minimax to ply 8 with no shortcuts and no book."""
+    labels = {row.position.canonical_key: row.value for row in load_tromp()}
+
+    def value(position: BitPosition) -> int | None:
+        if position.previous_player_won:
+            return -1
+        if position.moves == 8:
+            opponent = position.current ^ position.mask
+            cells = [1 << (c * 7 + (position.mask >> (c * 7) & 0x3F).bit_count()) for c in range(7)]
+            playable = sum(cells[c] for c in position.legal_columns())
+            if compute_winning_positions(position.current, position.mask) & playable:
+                return 1
+            threats = compute_winning_positions(opponent, position.mask) & playable
+            if threats.bit_count() > 1:
+                return -1
+            return labels.get(position.canonical_key)
+        children = [value(position.played(c)) for c in position.legal_columns()]
+        if -1 in children:
+            return 1
+        return None if None in children else -min(children)
+
+    for position in [p for p in graded_positions() if p.ply >= 5][::150]:
+        root = _bitposition(position)
+        for col, score in enumerate(position.scores):
+            assert root.can_play(col) == (score is not None)
+            if score is not None:
+                child = value(root.played(col))
+                # The plain search does not see that two threats before ply 8
+                # already lose, so it may not know; it must never disagree.
+                assert child is None or -child == score
+
+
+def test_the_book_agrees_with_the_backed_up_values():
+    book = default_book()
+    assert book is not None
+    for position in graded_positions():
+        entry = book.lookup(_bitposition(position))
+        assert entry is not None
+        assert (entry.score > 0) - (entry.score < 0) == position.best_score
+
+
+def test_a_move_that_loses_the_value_is_listed():
+    positions = graded_positions()[::1000]
+    perfect = grade(instrumented_impossible(0.05), positions)
+    assert perfect.misses() == [] and perfect.sources() == {"book": len(positions)}
+
+    def worst(board, my_id, valid):
+        position = next(p for p in positions if (p.board() == board).all())
+        assert valid == available_columns(board)
+        return min(valid, key=lambda col: position.scores[col])
+
+    assert len(grade(worst, positions).misses()) == len(positions)
