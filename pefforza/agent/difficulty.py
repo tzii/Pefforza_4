@@ -23,6 +23,7 @@ from pefforza.agent.search import (
     PerfectSolver,
     default_book,
 )
+from pefforza.agent.search.heuristic import evaluate_threats
 from pefforza.constants import DEFAULT_MODEL_PATH
 from pefforza.rules import Board
 
@@ -30,6 +31,9 @@ logger = logging.getLogger(__name__)
 
 # Fixed search horizon of the `hard` backend; benchmark timings depend on hardware.
 HARD_BITBOARD_DEPTH = 8
+# Last ply `hard` plays from the opening book: up to here the book holds every
+# position, whoever played the moves before.
+HARD_BOOK_PLIES = 8
 
 # Time budget of the exact-solver `impossible` backend: the longest a move may
 # take, from the moment the agent is asked to the moment it answers.
@@ -70,16 +74,33 @@ def deadline_margin(time_budget: float) -> float:
     return min(DEADLINE_MARGIN, time_budget / 4)
 
 
-def bitboard_agent(depth: int = HARD_BITBOARD_DEPTH, seed: int | None = None) -> Agent:
+def bitboard_agent(
+    depth: int = HARD_BITBOARD_DEPTH,
+    seed: int | None = None,
+    book: OpeningBook | None | Literal["default"] = "default",
+) -> Agent:
     """Bitboard alpha-beta agent - the ``hard`` backend.
 
-    Same heuristic semantics as the matrix engine (pinned by the differential
-    tests in ``tests/test_bitboard_search.py``) at a fraction of the cost,
-    thanks to integer board operations and a transposition table. The engine
-    is deterministic; ``seed`` is accepted for registry uniformity and ignored.
+    The opening book answers up to ply ``HARD_BOOK_PLIES``: the search cannot
+    see that far ahead at any affordable depth. From then on the tier plays
+    by its own judgment, a fixed-depth search that scores positions with
+    :func:`pefforza.agent.search.heuristic.evaluate_threats`, so unlike
+    ``impossible`` it can be beaten. Without a book it searches from the
+    first move. Deterministic; ``seed`` is accepted for registry uniformity
+    and ignored.
     """
-    engine = BitboardSearchAgent(depth=depth, use_tt=True)
-    return tactical_safety_net(engine.select)
+    engine = BitboardSearchAgent(depth=depth, use_tt=True, evaluate=evaluate_threats)
+    opening = default_book() if book == "default" else book
+
+    def select(board: Board, my_id: int, valid: list[int]) -> int:
+        if opening is not None:
+            position = BitPosition.from_board(board, to_move=my_id)
+            entry = opening.lookup(position) if position.moves <= HARD_BOOK_PLIES else None
+            if entry is not None and entry.move in valid:
+                return entry.move
+        return engine.select(board, my_id, valid)
+
+    return tactical_safety_net(select)
 
 
 DecisionSource = Literal["book", "proven", "fallback"]
@@ -226,8 +247,8 @@ DIFFICULTIES: dict[str, Difficulty] = {
     "hard": Difficulty(
         "hard",
         (
-            f"Bitboard alpha-beta search, depth {HARD_BITBOARD_DEPTH} (same heuristic "
-            "as the matrix baseline, an order of magnitude faster)."
+            f"Opening book for the first {HARD_BOOK_PLIES} moves, then a depth-"
+            f"{HARD_BITBOARD_DEPTH} search that knows which threats will count."
         ),
         bitboard_agent,
     ),
@@ -325,6 +346,7 @@ __all__ = [
     "ExactAgent",
     "ExactDecision",
     "HARD_BITBOARD_DEPTH",
+    "HARD_BOOK_PLIES",
     "IMPOSSIBLE_TIME_BUDGET",
     "MIN_SEARCH_BUDGET",
     "ModelUnavailableError",

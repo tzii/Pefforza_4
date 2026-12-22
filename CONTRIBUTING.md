@@ -66,6 +66,10 @@ python scripts/build_training_keys.py --teacher teacher.npz
 python scripts/build_heldout_set.py  --solver path/to/c4solver
 ```
 
+The weights of the `hard` tier's evaluation are fitted the same way:
+`python scripts/fit_hard_evaluation.py --solver path/to/c4solver` prints the
+tables of `pefforza/agent/search/heuristic.py`.
+
 `teacher.npz` is too large to commit; `build_training_keys.py` keeps the
 canonical keys of its positions, with the SHA-256 of the file and of the
 model, in `pefforza/agent/data/neural_training_keys.xz`. The held-out set

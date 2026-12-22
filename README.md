@@ -113,7 +113,7 @@ The opponent is selectable via `--difficulty`:
 |---|---|---|
 | `easy` | random | Picks any legal column |
 | `medium` | 1-ply heuristic | Win-if-you-can, block-if-you-must, prefer center |
-| `hard` (default) | bitboard alpha-beta depth 8 | Same heuristic as the matrix baseline, an order of magnitude faster |
+| `hard` (default) | opening book up to ply 8, then bitboard alpha-beta depth 8 | Perfect opening, then its own judgment: it knows which threats will count, but it can be beaten |
 | `impossible` | opening book + exact solver (~3s) | Exact book moves up to ply 17; past the book, a proven move when the proof fits the 3 s budget, otherwise a tactically-safe fallback (one-ply safety only) |
 | `neural` | CNN distilled from exact solver labels | The network's own judgment, no search |
 
@@ -131,13 +131,13 @@ positions (n = 179) come from two noisy players and are mostly off-book.
 | Tier | Value-preserving, game lines | Value-preserving, random | Exactly optimal, game lines |
 |---|---:|---:|---:|
 | `impossible` | 507/507 = 100% (99.2-100%) | 175/179 = 97.8% (94.4-99.1%) | 507/507 = 100% (99.2-100%) |
-| `hard` | 466/507 = 91.9% (89.2-94.0%) | 161/179 = 89.9% (84.7-93.5%) | 407/507 = 80.3% (76.6-83.5%) |
+| `hard` | 483/507 = 95.3% (93.1-96.8%) | 173/179 = 96.6% (92.9-98.5%) | 439/507 = 86.6% (83.3-89.3%) |
 | `medium` | 402/507 = 79.3% (75.5-82.6%) | 150/179 = 83.8% (77.7-88.5%) | 287/507 = 56.6% (52.3-60.9%) |
 | `easy` | 344/507 = 67.9% (63.7-71.8%) | 118/179 = 65.9% (58.7-72.5%) | 168/507 = 33.1% (29.2-37.3%) |
 
-Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `dc9cca65b4` on AMD EPYC 9V74 80-Core Processor (Linux, Python 3.12.16, GitHub Actions, compiled search core), 2026-12-22.
+Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `8024751162` on Intel(R) Xeon(R) 6975P-C (Linux, Python 3.12.16, GitHub Actions, compiled search core), 2026-12-22.
 
-On that machine, with a 3 s budget per move, 0 of its 507 game-line moves came from the budget fallback and 9 of its 179 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
+On that machine, with a 3 s budget per move, 0 of its 507 game-line moves came from the budget fallback and 8 of its 179 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
 
 `neural` is not in this table: 352 of the 686 oracle positions (301 game-line, 51 random) are, up to mirroring, in the set its network was trained on. It is graded on the held-out positions below.
 <!-- scorecard:strength:end -->
@@ -159,8 +159,8 @@ when it joins a game in progress (for example on a physical board).
 `neural` plays from the network alone, without search. Head-to-head
 matches say little about it: every tier except `easy` and `medium` is
 deterministic and openings are not randomized, so a "100-game" match is two
-distinct games, one per color. It draws `hard` with both colors
-(`python -m pefforza.agent.evaluate --difficulty neural --opponent hard
+distinct games, one per color. Against `hard` it draws one and loses
+the other (`python -m pefforza.agent.evaluate --difficulty neural --opponent hard
 --games 2`).
 
 #### Held-out positions
@@ -183,13 +183,13 @@ network or its training set changes without the held-out set being rebuilt.
 |---|---|---:|---:|---:|
 | `impossible` | every 3rd (n = 1,000) | 1000/1000 = 100% (99.6-100%) | 497/497 = 100% (99.2-100%) | 1000/1000 = 100% (99.6-100%) |
 | `neural` | all 3,000 | 2899/3000 = 96.6% (95.9-97.2%) | 1366/1467 = 93.1% (91.7-94.3%) | 2672/3000 = 89.1% (87.9-90.1%) |
-| `hard` | all 3,000 | 2873/3000 = 95.8% (95.0-96.4%) | 1340/1467 = 91.3% (89.8-92.7%) | 2666/3000 = 88.9% (87.7-89.9%) |
+| `hard` | all 3,000 | 2912/3000 = 97.1% (96.4-97.6%) | 1379/1467 = 94.0% (92.7-95.1%) | 2695/3000 = 89.8% (88.7-90.9%) |
 | `medium` | all 3,000 | 2596/3000 = 86.5% (85.3-87.7%) | 1063/1467 = 72.5% (70.1-74.7%) | 2007/3000 = 66.9% (65.2-68.6%) |
 | `easy` | all 3,000 | 2120/3000 = 70.7% (69.0-72.3%) | 587/1467 = 40.0% (37.5-42.5%) | 1047/3000 = 34.9% (33.2-36.6%) |
 
 *Critical* positions are those where at least one legal move loses the value.
 
-With a 3 s budget per move, 0 of `impossible`'s 1000 moves came from the budget fallback; its slowest move took 1.883 s and its p99 was 0.673 s (0.502-1.118). It lost the value in no position.
+With a 3 s budget per move, 0 of `impossible`'s 1000 moves came from the budget fallback; its slowest move took 1.720 s and its p99 was 0.609 s (0.458-1.025). It lost the value in no position.
 
 `impossible` kept the value in all 1,000 positions, which bounds its error rate below 3.0 in 1,000 (one-sided 95%).
 
@@ -210,7 +210,7 @@ Pefforza with counts and labels computed by other people:
 | Opening book: win/draw/loss of the database positions it holds | Tromp's database | 67557/67557 = 100% (100-100%) |
 | Exact solver: win/draw/loss proven within 3 s | every 675th database position (n = 101) | 73/101 = 72.3% (62.9-80.1%) |
 | `impossible`: moves that keep the win/draw/loss value | all 12,574 earlier positions Tromp's database can judge | 12574/12574 = 100% (100-100%) |
-| `hard`: moves that keep the win/draw/loss value | every 40th of 12,574 earlier positions Tromp's database can judge | 212/315 = 67.3% (61.9-72.2%) |
+| `hard`: moves that keep the win/draw/loss value | every 40th of 12,574 earlier positions Tromp's database can judge | 315/315 = 100% (98.8-100%) |
 | Opening book: exact score of the benchmark positions it holds | Pons' benchmark[^pons] | 1128/1128 = 100% (99.7-100%) |
 
 Of the 101 database positions given to the solver, 28 did not finish within the budget and 0 were proven wrong.
@@ -222,10 +222,10 @@ The exact solver on Pons' benchmark sets[^pons], exact score proven within 3 s:
 |---|---|---:|---:|---:|---:|
 | End-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
 | Middle-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
-| Middle-Medium | every 10th | 100/100 = 100% (96.3-100%) | 0 | 0 | 0.009 s |
+| Middle-Medium | every 10th | 100/100 = 100% (96.3-100%) | 0 | 0 | 0.008 s |
 | Begin-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
-| Begin-Medium | every 20th | 48/50 = 96.0% (86.5-98.9%) | 2 | 0 | 0.499 s |
-| Begin-Hard | every 20th | 9/50 = 18.0% (9.8-30.8%) | 41 | 0 | 2.608 s |
+| Begin-Medium | every 20th | 48/50 = 96.0% (86.5-98.9%) | 2 | 0 | 0.470 s |
+| Begin-Hard | every 20th | 10/50 = 20.0% (11.2-33.0%) | 40 | 0 | 2.593 s |
 <!-- scorecard:ground-truth:end -->
 
 [^tromp]: John Tromp's Connect-4 database (1995), UCI Machine Learning

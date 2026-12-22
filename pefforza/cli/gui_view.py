@@ -36,7 +36,7 @@ BUTTONS = {
 TIER_COPY = {
     "easy": ("A little warm-up", "Random moves. Room to experiment."),
     "medium": ("A sparring partner", "Spots wins, blocks threats, likes center."),
-    "hard": ("Think a few moves ahead", "Depth-8 search. Bring your best ideas."),
+    "hard": ("Think a few moves ahead", "Perfect opening, then an 8-move search."),
     "impossible": ("Challenge the solver", "Exact openings, then a proof within 3 seconds."),
     "neural": ("Meet the student", "A network taught by an exact solver. No search."),
 }

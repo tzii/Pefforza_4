@@ -7,7 +7,7 @@ backs its strongest tier with an exact opening book plus an exact solver.
 
 | Tier | Engine |
 |---|---|
-| `hard` | `BitboardSearchAgent`, depth-8 alpha-beta with the legacy heuristic |
+| `hard` | `OpeningBook` up to ply 8, then `BitboardSearchAgent`, depth-8 alpha-beta with `evaluate_threats` |
 | `impossible` | `OpeningBook` up to ply 17, then `PerfectSolver.solve_root` (~3 s) on the compiled search core |
 
 ## Matrix baseline
@@ -32,11 +32,23 @@ Important invariants:
 solver prototype.
 
 - `BitPosition` uses seven bits per column: six playable cells and one sentinel;
-- `BitboardSearchAgent` keeps the legacy heuristic semantics but uses integer
-  bit operations plus a transposition table. The differential tests in
+- `BitboardSearchAgent` keeps the legacy heuristic semantics by default but uses
+  integer bit operations plus a transposition table. The differential tests in
   `tests/test_bitboard_search.py` pin it to the matrix baseline on a seeded
   random corpus (same score, same best move), with and without the TT, and
   under position mirroring;
+- the `hard` tier passes it `evaluate_threats` instead
+  (`pefforza/agent/search/heuristic.py`). The legacy heuristic counts threats
+  but not their rows, and rows decide most games: the columns fill up in
+  pairs, so the first player ends up playing the odd rows and the second
+  player the even ones. The new evaluation weighs each side's waiting threats
+  by row, plus the stones' cells; `scripts/fit_hard_evaluation.py` fits the
+  weights on solver-labelled positions that are in no evaluation set. It costs
+  no more time. Searching deeper instead did not help: depth 9 with the legacy
+  heuristic kept the value no more often than depth 8, and its slowest
+  move took about four times as long;
+- up to ply 8, where neither the evaluation nor a depth in reach helps, `hard`
+  answers from the opening book, which holds every position that early;
 - `PerfectSolver` removes the static heuristic and searches exact terminal
   scores. Phase 2 is complete: move generation uses the pure bit-mask
   formulas (immediate wins, forced replies to single threats, double-threat
