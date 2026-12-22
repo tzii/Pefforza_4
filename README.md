@@ -130,16 +130,16 @@ positions (n = 179) come from two noisy players and are mostly off-book.
 <!-- scorecard:strength:begin -->
 | Tier | Value-preserving, game lines | Value-preserving, random | Exactly optimal, game lines |
 |---|---:|---:|---:|
-| `impossible` | 546/546 = 100% (99.3-100%) | 179/183 = 97.8% (94.5-99.1%) | 510/546 = 93.4% (91.0-95.2%) |
-| `hard` | 496/546 = 90.8% (88.1-93.0%) | 164/183 = 89.6% (84.4-93.3%) | 431/546 = 78.9% (75.3-82.1%) |
-| `medium` | 423/546 = 77.5% (73.8-80.8%) | 153/183 = 83.6% (77.6-88.3%) | 296/546 = 54.2% (50.0-58.3%) |
-| `easy` | 358/546 = 65.6% (61.5-69.4%) | 116/183 = 63.4% (56.2-70.0%) | 181/546 = 33.2% (29.3-37.2%) |
+| `impossible` | 507/507 = 100% (99.2-100%) | 175/179 = 97.8% (94.4-99.1%) | 507/507 = 100% (99.2-100%) |
+| `hard` | 466/507 = 91.9% (89.2-94.0%) | 161/179 = 89.9% (84.7-93.5%) | 407/507 = 80.3% (76.6-83.5%) |
+| `medium` | 402/507 = 79.3% (75.5-82.6%) | 150/179 = 83.8% (77.7-88.5%) | 287/507 = 56.6% (52.3-60.9%) |
+| `easy` | 344/507 = 67.9% (63.7-71.8%) | 118/179 = 65.9% (58.7-72.5%) | 168/507 = 33.1% (29.2-37.3%) |
 
-Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `be5283bf8c` on AMD EPYC 9V74 80-Core Processor (Linux, Python 3.12.16, GitHub Actions, compiled search core), 2026-12-22.
+Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `dc9cca65b4` on AMD EPYC 9V74 80-Core Processor (Linux, Python 3.12.16, GitHub Actions, compiled search core), 2026-12-22.
 
-On that machine, with a 3 s budget per move, 0 of its 546 game-line moves came from the budget fallback and 9 of its 183 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
+On that machine, with a 3 s budget per move, 0 of its 507 game-line moves came from the budget fallback and 9 of its 179 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
 
-`neural` is not in this table: 395 of the 729 oracle positions (340 game-line, 55 random) are, up to mirroring, in the set its network was trained on. It is graded on the held-out positions below.
+`neural` is not in this table: 352 of the 686 oracle positions (301 game-line, 51 random) are, up to mirroring, in the set its network was trained on. It is graded on the held-out positions below.
 <!-- scorecard:strength:end -->
 
 `python -m pefforza.scorecard` re-measures every number here (and more:
@@ -181,7 +181,7 @@ network or its training set changes without the held-out set being rebuilt.
 
 | Tier | Positions | Value-preserving | Value-preserving, critical | Exactly optimal |
 |---|---|---:|---:|---:|
-| `impossible` | every 3rd (n = 1,000) | 1000/1000 = 100% (99.6-100%) | 497/497 = 100% (99.2-100%) | 885/1000 = 88.5% (86.4-90.3%) |
+| `impossible` | every 3rd (n = 1,000) | 1000/1000 = 100% (99.6-100%) | 497/497 = 100% (99.2-100%) | 1000/1000 = 100% (99.6-100%) |
 | `neural` | all 3,000 | 2899/3000 = 96.6% (95.9-97.2%) | 1366/1467 = 93.1% (91.7-94.3%) | 2672/3000 = 89.1% (87.9-90.1%) |
 | `hard` | all 3,000 | 2873/3000 = 95.8% (95.0-96.4%) | 1340/1467 = 91.3% (89.8-92.7%) | 2666/3000 = 88.9% (87.7-89.9%) |
 | `medium` | all 3,000 | 2596/3000 = 86.5% (85.3-87.7%) | 1063/1467 = 72.5% (70.1-74.7%) | 2007/3000 = 66.9% (65.2-68.6%) |
@@ -189,7 +189,7 @@ network or its training set changes without the held-out set being rebuilt.
 
 *Critical* positions are those where at least one legal move loses the value.
 
-With a 3 s budget per move, 0 of `impossible`'s 1000 moves came from the budget fallback; its slowest move took 1.860 s and its p99 was 0.452 s (0.245-1.022). It lost the value in no position.
+With a 3 s budget per move, 0 of `impossible`'s 1000 moves came from the budget fallback; its slowest move took 1.883 s and its p99 was 0.673 s (0.502-1.118). It lost the value in no position.
 
 `impossible` kept the value in all 1,000 positions, which bounds its error rate below 3.0 in 1,000 (one-sided 95%).
 
@@ -224,8 +224,8 @@ The exact solver on Pons' benchmark sets[^pons], exact score proven within 3 s:
 | Middle-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
 | Middle-Medium | every 10th | 100/100 = 100% (96.3-100%) | 0 | 0 | 0.009 s |
 | Begin-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
-| Begin-Medium | every 20th | 48/50 = 96.0% (86.5-98.9%) | 2 | 0 | 0.494 s |
-| Begin-Hard | every 20th | 9/50 = 18.0% (9.8-30.8%) | 41 | 0 | 2.607 s |
+| Begin-Medium | every 20th | 48/50 = 96.0% (86.5-98.9%) | 2 | 0 | 0.499 s |
+| Begin-Hard | every 20th | 9/50 = 18.0% (9.8-30.8%) | 41 | 0 | 2.608 s |
 <!-- scorecard:ground-truth:end -->
 
 [^tromp]: John Tromp's Connect-4 database (1995), UCI Machine Learning
