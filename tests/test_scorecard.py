@@ -547,7 +547,7 @@ def test_cli_run_compare_render(tmp_path: Path):
     same = tmp_path / "same.json"
     same.write_text(json.dumps(timed), encoding="utf-8")
     assert main(["compare", str(same), str(same)]) == 0
-    assert main(["compare", str(tmp_path / "missing.json"), str(out)]) == 0
+    assert main(["compare", str(tmp_path / "missing.json"), str(same)]) == 0
 
     worse = json.loads(out.read_text(encoding="utf-8"))
     worse["metrics"]["perft.matches_oeis_a212693"]["value"] = False
