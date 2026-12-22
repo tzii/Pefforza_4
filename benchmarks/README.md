@@ -38,6 +38,8 @@ bundled data and the commit of the native solver that generated that data.
 | `tromp.solver.wdl_match` | The exact solver proves the labelled win/draw/loss within the `impossible` move budget, on every 675th position (n = 101) | same |
 | `tromp.solver.wrong` | Proofs that contradict the label (any is a bug) | same |
 | `tromp.solver.unfinished` | Positions whose proof did not finish within the budget | - |
+| `tromp.moves.<tier>.value_preserving`, `misses`, `sample` | Moves that keep the win/draw/loss value on the 12,574 positions before ply 8 that the database can judge: walking back from its labels with the rules alone settles every move, at least one move loses value and neither side can win at once. `impossible` plays all of them, `hard` every 40th; `neural` is left out because its network was trained on some of them | same |
+| `tromp.moves.impossible.every_move_preserving` | Check: `impossible` kept the value on every one of them (`k` of `n`) | same |
 | `pons.<set>.exact_match` | The exact solver proves the published exact score within the `impossible` move budget; End-Easy, Middle-Easy and Begin-Easy in full (1,000 each), Middle-Medium every 10th, Begin-Medium and Begin-Hard every 20th | Pascal Pons' benchmark sets |
 | `pons.<set>.wrong` / `.unfinished` | Proofs that contradict the published score (any is a bug) / that did not finish within the budget | same |
 | `pons.<set>.mean_seconds` / `.max_seconds` | Time per position, unfinished ones counted at the budget | - |
