@@ -49,6 +49,12 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ### Changed
 
+- `impossible` now also plays the fastest win and the slowest loss past the
+  opening book, not just any move that keeps the result: the `strong`
+  refinement is on by default with the compiled search. Moves still respect
+  the 3 s limit; some take longer than before because a finished proof is
+  followed by the search for the quickest route. Pass `strong=False` to
+  `ExactAgent` or `exact_agent` for the old behaviour.
 - `pefforza-physical` searches in a separate process: the camera picture
   keeps moving, and a result for a board that has changed since is dropped.
   In on-demand mode a rejected reading now also removes the old arrow.

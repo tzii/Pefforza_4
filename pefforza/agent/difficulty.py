@@ -108,6 +108,11 @@ class ExactAgent:
     Callable as an :data:`Agent`. ``last_decision`` records the provenance
     of the most recent move, so evaluation can count proofs that did not
     fit the budget instead of guessing.
+
+    ``strong`` spends what is left of the budget after a proof on the fastest
+    win or the slowest loss. By default that is on with the compiled search,
+    where it takes milliseconds, and off with the pure-Python one, where it
+    would use up the whole budget on moves that are already decided.
     """
 
     def __init__(
@@ -115,12 +120,12 @@ class ExactAgent:
         time_budget: float = IMPOSSIBLE_TIME_BUDGET,
         book: OpeningBook | None | Literal["default"] = "default",
         *,
-        strong: bool = False,
+        strong: bool | None = None,
     ) -> None:
         self.time_budget = time_budget
         self.solver = PerfectSolver(table_size_bits=21)
         self.book = default_book() if book == "default" else book
-        self.strong = strong
+        self.strong = self.solver.backend == "c" if strong is None else strong
         self.last_decision: ExactDecision | None = None
 
     def __call__(self, board: Board, my_id: int, valid: list[int]) -> int:
@@ -173,7 +178,7 @@ def exact_agent(
     seed: int | None = None,
     book: OpeningBook | None | Literal["default"] = "default",
     *,
-    strong: bool = False,
+    strong: bool | None = None,
 ) -> Agent:
     """Exact agent - the ``impossible`` backend.
 
@@ -186,7 +191,9 @@ def exact_agent(
     :func:`deadline_margin` seconds early (``DEADLINE_MARGIN``, 50 ms at the
     default budget) so the answer arrives within the budget, not after it.
     The move is proven value-preserving (a won game stays won,
-    a drawn one drawn) whenever the solver completes; how many proofs fit
+    a drawn one drawn) whenever the solver completes, and with the compiled
+    search it is also the fastest win or slowest loss when that proof fits
+    too (``strong``, see :class:`ExactAgent`); how many proofs fit
     depends on the CPU and on whether the compiled search core is built
     (``python -m pefforza.agent.evaluate --oracle --difficulty impossible``;
     the README tables give the CI runner's figures).

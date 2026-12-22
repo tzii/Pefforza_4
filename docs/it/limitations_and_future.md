@@ -61,15 +61,14 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    (`444443333147667773`, circa 7 ms in C) richiede 4,3 s su un Ryzen 5
    5600X e finisce al ripiego, e sul runner di CI 27 delle 1.000 posizioni
    held-out hanno perso il valore.
-3. **Vittoria più rapida oltre il book**: di default oltre il ply 17 il
-   solver è "debole" (vittoria / pareggio / sconfitta) per mantenere la
-   latenza nell'ordine del millisecondo, mantenendo sempre vinta una partita
-   vinta (circa il 73% di mosse esattamente ottimali oltre il book). Passare
-   `strong=True` a `PerfectSolver.solve_root`, `ExactAgent` o `exact_agent`
-   attiva il raffinamento forte anytime: dopo aver dimostrato vittoria o
-   sconfitta, il budget residuo viene usato per trovare la vittoria più
-   rapida o la sconfitta più lenta, conservando sempre la mossa dimostrata
-   in caso di timeout.
+3. **La vittoria più rapida oltre il book richiede la ricerca compilata**:
+   dopo aver dimostrato una vittoria o una sconfitta, `impossible` usa il
+   budget residuo della mossa per trovare la vittoria più rapida o la
+   sconfitta più lenta, conservando la mossa dimostrata in caso di timeout.
+   La ricerca in Python puro è troppo lenta per farlo e si ferma alla
+   dimostrazione vittoria / pareggio / sconfitta: ogni partita vinta resta
+   vinta, ma non sempre per la via più breve (`strong=True` su `ExactAgent`
+   forza il raffinamento).
 4. **La visione è testata su scene disegnate**: localizzazione e adattamento
    alla luce sono verificati su scacchiere sintetiche con prospettiva,
    disordine e luce fioca, ma il repository non contiene ancora foto reali

@@ -118,7 +118,7 @@ Pefforza risponde con:
   fori, la raddrizza, classifica le celle con soglie HSV adattive e valida
   ogni lettura rispetto a gravità, ordine dei turni e storia della partita;
 * un solver esatto con un **opening book** generato offline da un solver
-  nativo (533k posizioni fino al ply 17), così il livello più forte gioca
+  nativo (661k posizioni fino al ply 17), così il livello più forte gioca
   mosse esatte fino al ply 17 quando gioca dalla prima mossa, e dimostrazioni
   "anytime" oltre il book, entro un budget di 3 s;
 * un **oracolo esatto** (posizioni con il punteggio del solver per ogni

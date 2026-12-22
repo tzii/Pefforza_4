@@ -23,6 +23,7 @@ from pefforza.agent.difficulty import (
     deadline_margin,
     exact_agent,
 )
+from pefforza.agent.oracle import DEFAULT_HELDOUT_PATH, load_oracle_positions
 from pefforza.agent.search import (
     BitPosition,
     PerfectSearchTimeoutError,
@@ -35,7 +36,7 @@ from pefforza.agent.search.bitboard import (
     compute_winning_positions,
 )
 from pefforza.constants import COLS
-from pefforza.rules import empty_board, next_open_row
+from pefforza.rules import available_columns, empty_board, next_open_row
 
 # Late-game positions with independently verified strong scores
 # (cross-checked against a brute-force reference during development).
@@ -265,7 +266,9 @@ def test_exact_agent_logs_and_counts_a_timeout_draw(monkeypatch, caplog):
     monkeypatch.setattr(
         agent.solver,
         "solve_root",
-        lambda position, *, time_budget: RootResult(2, "timeout_draw", False, 10, 0.5),
+        lambda position, *, time_budget, strong=False: RootResult(
+            2, "timeout_draw", False, 10, 0.5
+        ),
     )
     pos = _from_moves(WIN_WITH_CHEAP_DRAW)
     assert agent(pos.to_board(), pos.to_move, list(range(COLS))) == 2
@@ -467,6 +470,31 @@ def test_exact_agent_strong_mode_uses_strong_refinement():
     assert agent(board, win_pos.to_move, valid) == 5
 
 
+def test_strong_is_the_default_only_with_the_compiled_search(monkeypatch):
+    monkeypatch.setenv("PEFFORZA_PURE_PYTHON", "1")
+    assert ExactAgent(book=None).strong is False
+    assert ExactAgent(book=None, strong=True).strong is True
+    pytest.importorskip("pefforza._csolver")
+    monkeypatch.delenv("PEFFORZA_PURE_PYTHON")
+    assert ExactAgent(book=None).strong is True
+    assert ExactAgent(book=None, strong=False).strong is False
+
+
+def test_impossible_plays_the_exactly_best_move_past_the_book():
+    """As shipped, on held-out positions deep enough to prove in milliseconds."""
+    pytest.importorskip("pefforza._csolver")
+    agent = ExactAgent()
+    if not agent.strong:
+        pytest.skip("pure-Python search: only the win/draw/loss value is proven")
+    positions = [p for p in load_oracle_positions(DEFAULT_HELDOUT_PATH) if p.ply >= 18][::20]
+    assert len(positions) > 50
+    for position in positions:
+        board = position.board()
+        move = agent(board, position.to_move, available_columns(board))
+        assert agent.last_decision is not None and agent.last_decision.source == "proven"
+        assert position.is_optimal(move), position.moves
+
+
 def test_dunder_version_matches_installed_metadata():
     from importlib.metadata import version
 
@@ -496,7 +524,7 @@ def test_exact_root_reports_full_board_as_a_draw():
 def test_opening_probe_honors_a_smaller_caller_budget(monkeypatch):
     budgets = []
 
-    def solve_root(self, position, *, time_budget):
+    def solve_root(self, position, *, time_budget, strong=False):
         from pefforza.agent.search.perfect import RootResult
 
         budgets.append(time_budget)
