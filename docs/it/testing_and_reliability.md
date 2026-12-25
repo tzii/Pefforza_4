@@ -19,9 +19,10 @@ codice.
 python -m pytest --cov=pefforza
 ```
 
-La CI esegue la suite insieme a ruff e mypy su Python 3.10-3.13 (Ubuntu) e
-su Windows e macOS, e impone una soglia minima di copertura (`fail_under` in
-`pyproject.toml`, un "cricchetto" che può solo salire). Ogni job deve
+La CI esegue la suite su Python 3.10-3.13 (Ubuntu) e su Windows e macOS; un
+solo job esegue ruff, e mypy per ognuna di quelle versioni e sistemi. La CI
+impone una soglia minima di copertura (`fail_under` in `pyproject.toml`, un
+"cricchetto" che può solo salire). Ogni job deve
 compilare il nucleo di ricerca in C; uno (Ubuntu, Python 3.10) esegue
 invece l'intera suite sulla ricerca in Python puro
 (`PEFFORZA_PURE_PYTHON=1`). Un job separato costruisce la wheel, la
