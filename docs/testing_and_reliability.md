@@ -18,9 +18,10 @@ is replaced by fakes or by boards rendered in code.
 python -m pytest --cov=pefforza
 ```
 
-CI runs the suite with ruff and mypy on Python 3.10-3.13 (Ubuntu) plus
-Windows and macOS, and enforces a coverage floor (`fail_under` in
-`pyproject.toml`, a ratchet that only goes up). Every leg must build the
+CI runs the suite on Python 3.10-3.13 (Ubuntu) plus Windows and macOS; one
+job runs ruff, and mypy for each of those Python versions and systems. CI
+enforces a coverage floor (`fail_under` in `pyproject.toml`, a ratchet that
+only goes up). Every leg must build the
 compiled search core; one leg (Ubuntu, Python 3.10) runs the whole suite on
 the pure-Python search instead (`PEFFORZA_PURE_PYTHON=1`). A separate job
 builds the wheel, installs it in a clean venv and checks the console
