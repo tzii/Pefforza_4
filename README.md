@@ -130,14 +130,14 @@ positions (n = 179) come from two noisy players and are mostly off-book.
 <!-- scorecard:strength:begin -->
 | Tier | Value-preserving, game lines | Value-preserving, random | Exactly optimal, game lines |
 |---|---:|---:|---:|
-| `impossible` | 507/507 = 100% (99.2-100%) | 175/179 = 97.8% (94.4-99.1%) | 507/507 = 100% (99.2-100%) |
+| `impossible` | 507/507 = 100% (99.2-100%) | 179/179 = 100% (97.9-100%) | 507/507 = 100% (99.2-100%) |
 | `hard` | 483/507 = 95.3% (93.1-96.8%) | 173/179 = 96.6% (92.9-98.5%) | 439/507 = 86.6% (83.3-89.3%) |
 | `medium` | 402/507 = 79.3% (75.5-82.6%) | 150/179 = 83.8% (77.7-88.5%) | 287/507 = 56.6% (52.3-60.9%) |
 | `easy` | 344/507 = 67.9% (63.7-71.8%) | 118/179 = 65.9% (58.7-72.5%) | 168/507 = 33.1% (29.2-37.3%) |
 
-Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `8024751162` on Intel(R) Xeon(R) 6975P-C (Linux, Python 3.12.16, GitHub Actions, compiled search core), 2026-12-22.
+Brackets are 95% Wilson confidence intervals. Generated from [`benchmarks/scorecard.json`](https://github.com/tzii/Pefforza_4/blob/main/benchmarks/scorecard.json) by `python -m pefforza.scorecard --profile full` at commit `d84333fad4` on AMD EPYC 7763 64-Core Processor (Linux, Python 3.12.16, GitHub Actions, compiled search core), 2026-12-25.
 
-On that machine, with a 3 s budget per move, 0 of its 507 game-line moves came from the budget fallback and 8 of its 179 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
+On that machine, with a 3 s budget per move, 0 of its 507 game-line moves came from the budget fallback and 1 of its 179 random moves came from the budget fallback (no proof finished in time). Game-line positions where `impossible` lost the value: none.
 
 `neural` is not in this table: 352 of the 686 oracle positions (301 game-line, 51 random) are, up to mirroring, in the set its network was trained on. It is graded on the held-out positions below.
 <!-- scorecard:strength:end -->
@@ -189,7 +189,7 @@ network or its training set changes without the held-out set being rebuilt.
 
 *Critical* positions are those where at least one legal move loses the value.
 
-With a 3 s budget per move, 0 of `impossible`'s 1000 moves came from the budget fallback; its slowest move took 1.720 s and its p99 was 0.609 s (0.458-1.025). It lost the value in no position.
+With a 3 s budget per move, 0 of `impossible`'s 1000 moves came from the budget fallback; its slowest move took 0.244 s and its p99 was 0.129 s (0.104-0.207). It lost the value in no position.
 
 `impossible` kept the value in all 1,000 positions, which bounds its error rate below 3.0 in 1,000 (one-sided 95%).
 
@@ -208,12 +208,12 @@ Pefforza with counts and labels computed by other people:
 | Legal positions after each ply, 0 to 10 | [OEIS A212693](https://oeis.org/A212693) | pass |
 | Every 8-ply position with no win and no forced move, up to mirroring | Tromp's database[^tromp], 67,557 positions | pass |
 | Opening book: win/draw/loss of the database positions it holds | Tromp's database | 67557/67557 = 100% (100-100%) |
-| Exact solver: win/draw/loss proven within 3 s | every 675th database position (n = 101) | 73/101 = 72.3% (62.9-80.1%) |
+| Exact solver: win/draw/loss proven within 3 s | every 675th database position (n = 101) | 98/101 = 97.0% (91.6-99.0%) |
 | `impossible`: moves that keep the win/draw/loss value | all 12,574 earlier positions Tromp's database can judge | 12574/12574 = 100% (100-100%) |
 | `hard`: moves that keep the win/draw/loss value | every 40th of 12,574 earlier positions Tromp's database can judge | 315/315 = 100% (98.8-100%) |
 | Opening book: exact score of the benchmark positions it holds | Pons' benchmark[^pons] | 1128/1128 = 100% (99.7-100%) |
 
-Of the 101 database positions given to the solver, 28 did not finish within the budget and 0 were proven wrong.
+Of the 101 database positions given to the solver, 3 did not finish within the budget and 0 were proven wrong.
 The earlier positions are those before ply 8 where the database and the rules alone settle every move's value, at least one move loses value and neither side can win at once.
 
 The exact solver on Pons' benchmark sets[^pons], exact score proven within 3 s:
@@ -222,10 +222,10 @@ The exact solver on Pons' benchmark sets[^pons], exact score proven within 3 s:
 |---|---|---:|---:|---:|---:|
 | End-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
 | Middle-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
-| Middle-Medium | every 10th | 100/100 = 100% (96.3-100%) | 0 | 0 | 0.008 s |
+| Middle-Medium | every 10th | 100/100 = 100% (96.3-100%) | 0 | 0 | 0.003 s |
 | Begin-Easy | every position | 1000/1000 = 100% (99.6-100%) | 0 | 0 | 0.000 s |
-| Begin-Medium | every 20th | 48/50 = 96.0% (86.5-98.9%) | 2 | 0 | 0.470 s |
-| Begin-Hard | every 20th | 10/50 = 20.0% (11.2-33.0%) | 40 | 0 | 2.593 s |
+| Begin-Medium | every 20th | 50/50 = 100% (92.9-100%) | 0 | 0 | 0.124 s |
+| Begin-Hard | every 20th | 27/50 = 54.0% (40.4-67.0%) | 23 | 0 | 1.761 s |
 <!-- scorecard:ground-truth:end -->
 
 [^tromp]: John Tromp's Connect-4 database (1995), UCI Machine Learning
