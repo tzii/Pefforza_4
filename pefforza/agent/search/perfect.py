@@ -112,32 +112,43 @@ class ExactBound(Enum):
 _BOUND_TO_CODE = {ExactBound.EXACT: 0, ExactBound.LOWER: 1, ExactBound.UPPER: 2}
 _BOUND_FROM_CODE = (ExactBound.EXACT, ExactBound.LOWER, ExactBound.UPPER)
 _NO_MOVE_CODE = 0b111
+# 2^64 / golden ratio, odd; the same constant as in _csolver.c.
+_HASH_MULTIPLIER = 0x9E3779B97F4A7C15
+_U64_MASK = (1 << 64) - 1
 
 
 class _TranspositionTable:
     """Fixed-size, replace-always transposition table over parallel int arrays.
 
     A plain dict grows without bound and pays hashing/object overhead; this
-    table indexes ``key % size`` directly into two ``array('q')`` buffers and
-    stores each entry packed into one int: 6 bits of score, 2 bits of bound,
-    3 bits of best move. Collisions replace the previous entry - standard for
+    table hashes each key to a slot of two ``array('q')`` buffers and stores
+    each entry packed into one int: 6 bits of score, 2 bits of bound, 3 bits
+    of best move. Collisions replace the previous entry - standard for
     game solvers, deterministic for a given size, and no correctness impact
     because stored values are always sound alpha-beta bounds.
     """
 
-    __slots__ = ("_keys", "_entries", "_index_mask")
+    __slots__ = ("_keys", "_entries", "_shift")
 
     def __init__(self, size_bits: int) -> None:
         if not 4 <= size_bits <= 30:
             raise ValueError("size_bits must be in [4, 30]")
         size = 1 << size_bits
-        self._index_mask = size - 1
+        self._shift = 64 - size_bits
         # -1 in every key slot marks "empty"; entries start packed as zeroes.
         self._keys = array("q", b"\xff" * (8 * size))
         self._entries = array("q", bytes(8 * size))
 
+    def _index(self, key: int) -> int:
+        """Fibonacci hashing: the top bits of ``key * 2^64/phi`` modulo 2^64.
+
+        The low bits of a key hold only the leftmost columns, so using them
+        directly maps every position that differs elsewhere to the same slot.
+        """
+        return ((key * _HASH_MULTIPLIER) & _U64_MASK) >> self._shift
+
     def get(self, key: int) -> tuple[int, ExactBound, int | None] | None:
-        index = key & self._index_mask
+        index = self._index(key)
         if self._keys[index] != key:
             return None
         packed = self._entries[index]
@@ -149,7 +160,7 @@ class _TranspositionTable:
         )
 
     def put(self, key: int, value: int, bound: ExactBound, best_move: int | None) -> None:
-        index = key & self._index_mask
+        index = self._index(key)
         self._keys[index] = key
         move = _NO_MOVE_CODE if best_move is None else best_move
         self._entries[index] = ((value + 32) << 5) | (_BOUND_TO_CODE[bound] << 3) | move
