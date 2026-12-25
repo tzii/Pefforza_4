@@ -168,7 +168,7 @@ search itself is compiled: `pefforza._csolver` (`pefforza/_csolver.c`, a
 CPython extension built by `setup.py`) is a line-for-line port of
 `PerfectSolver._negamax` and its transposition table - the same move
 generation, the same move ordering (a stable sort, transposition hint
-first), the same packed table entries and replacement. With the same table
+first), the same table hashing, packed entries and replacement. With the same table
 size it visits exactly the same nodes and returns exactly the same values,
 so the Python method stays the readable reference and every difference is a
 bug:
@@ -181,6 +181,12 @@ bug:
   package. CI builds wheels on Linux, Windows and macOS and runs it on each;
   the release workflow runs it on every wheel it publishes (CPython
   3.10-3.13; Linux x86_64 and aarch64, Windows x64, macOS arm64 and x86_64).
+
+The table slot is a multiplicative hash of the position key. Up to 0.7.0 it
+was the key's low bits, which hold only the leftmost columns (three of them
+in a 2^21-entry table): 88% of lookups on the oracle's off-book positions
+met another position's entry. With the hash the same positions take about a
+quarter of the nodes.
 
 `PerfectSolver(backend="auto")`, the default, uses the extension when it is
 importable. The extension is optional at install time: from a source

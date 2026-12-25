@@ -66,6 +66,18 @@ def test_same_scores_and_nodes_as_the_python_search(bits):
         assert c._root_hint(pos) == python._root_hint(pos)
 
 
+def test_table_slots_depend_on_every_column():
+    # Indexing by the key's low bits used only the leftmost columns, so nearly
+    # every lookup met another position's entry. 3,000 keys hashed into 65,536
+    # slots should share few of them (about 70 expected).
+    table = perfect_module._TranspositionTable(16)
+    keys = {p.canonical_key for p in _positions("heldout", plies=range(42), step=1)}
+    slots = {table._index(key) for key in keys}
+    assert len(keys) == 3000
+    assert all(0 <= slot < 1 << 16 for slot in slots)
+    assert len(slots) > 0.95 * len(keys)
+
+
 def test_same_analysis_and_root_decisions():
     for pos in _positions("oracle", plies=range(24, 42), step=15):
         python, c = _pair(14)

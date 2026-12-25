@@ -15,9 +15,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # uv takes PyTorch from its CPU-only index: the runners have no GPU, and the
+  # default Linux wheels bring 3 GB of CUDA libraries.
+  UV_TORCH_BACKEND: cpu
+
 jobs:
   lint-and-test:
-    name: Lint & Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -42,18 +47,12 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            requirements-dev.txt
 
-      - name: Upgrade pip tooling
-        run: python -m pip install --upgrade pip wheel
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install runtime + dev dependencies
-        run: |
-          python -m pip install -r requirements-dev.txt
-          python -m pip install -e .
+        run: uv pip install --system -r requirements-dev.txt -e .
 
       # The C search core is optional at install time (pure Python without a
       # compiler), but every CI runner has a compiler: a missing extension
@@ -61,13 +60,11 @@ jobs:
       - name: Compiled solver is built
         run: python -c "from pefforza.agent.search.perfect import c_solver_available; assert c_solver_available()"
 
-      - name: Ruff (lint)
-        run: python -m ruff check .
-
-      - name: Ruff (format check)
-        run: python -m ruff format --check .
-
-      - name: Mypy (type check)
+      # The static-checks job covers every other Python version and OS. This leg
+      # checks against the oldest dependencies CI installs (NumPy 2.2 is the
+      # last release for Python 3.10), whose stubs differ.
+      - name: Mypy (type check, oldest dependencies)
+        if: matrix.python-version == '3.10'
         run: python -m mypy
 
       - name: Browser preview (Node)
@@ -85,6 +82,45 @@ jobs:
           # One leg runs everything else on the pure-Python search, the
           # fallback for installs without the extension.
           PEFFORZA_PURE_PYTHON: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.10' && '1' || '' }}
+
+  # Lint and types do not depend on the machine: ruff reads the source, and
+  # mypy checks any Python version and OS from one environment. One job with
+  # every target the test legs run on, instead of one check per leg.
+  static-checks:
+    name: Lint & type check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install runtime + dev dependencies
+        run: uv pip install --system -r requirements-dev.txt -e .
+
+      - name: Ruff (lint)
+        run: python -m ruff check .
+
+      - name: Ruff (format check)
+        run: python -m ruff format --check .
+
+      # In parallel, one cache directory each. `xargs` exits non-zero if any
+      # of them fails.
+      - name: Mypy (type check, every supported Python and OS)
+        run: |
+          printf '%s\n' "linux 3.11" "linux 3.12" "linux 3.13" "win32 3.13" "darwin 3.13" |
+            xargs -P 4 -L 1 bash -c '
+              out=$(python -m mypy --platform "$0" --python-version "$1" --cache-dir ".mypy_cache/$0-$1" 2>&1)
+              status=$?
+              printf "== %s, Python %s\n%s\n" "$0" "$1" "$out"
+              exit $status'
 
   # Scorecard: every measured claim, re-measured on every pull request on the
   # CI runner (the slowest supported machine). The job summary shows the
@@ -108,16 +144,13 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            requirements-dev.txt
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install
         run: |
-          python -m pip install --upgrade pip wheel
-          python -m pip install -r requirements-dev.txt
-          python -m pip install -e .
+          uv pip install --system -r requirements-dev.txt -e .
           python -c "from pefforza.agent.search.perfect import c_solver_available; assert c_solver_available()"
 
       - name: README strength table matches the committed scorecard

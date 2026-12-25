@@ -163,10 +163,19 @@ table_clear(SolverObject *self)
     memset(self->entries, 0, size * sizeof(uint16_t));
 }
 
+/* _TranspositionTable._index: the top size_bits bits of key * 2^64/phi. The
+ * low bits of a key hold only the leftmost columns, so using them directly
+ * maps every position that differs elsewhere to the same slot. */
+static inline uint64_t
+table_index(const SolverObject *self, uint64_t key)
+{
+    return (key * UINT64_C(0x9E3779B97F4A7C15)) >> (64 - self->size_bits);
+}
+
 static inline void
 table_put(SolverObject *self, uint64_t key, int value, int bound, int move)
 {
-    uint64_t index = key & self->index_mask;
+    uint64_t index = table_index(self, key);
     self->keys[index] = key;
     self->entries[index] = (uint16_t)(((value + 32) << 5) | (bound << 3) | move);
 }
@@ -174,7 +183,7 @@ table_put(SolverObject *self, uint64_t key, int value, int bound, int move)
 static inline int
 table_get(SolverObject *self, uint64_t key, int *value, int *bound, int *move)
 {
-    uint64_t index = key & self->index_mask;
+    uint64_t index = table_index(self, key);
     if (self->keys[index] != key) {
         return 0;
     }
