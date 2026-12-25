@@ -15,6 +15,8 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
   indexing by the leftmost columns, which made most entries overwrite each
   other. Scores are unchanged; both the compiled and the pure-Python search
   visit far fewer nodes.
+- `python -m pefforza.scorecard` grades `hard` on every CPU (`--jobs`), with
+  the same results; the timed tiers still run alone.
 
 ## [0.7.0] - 2026-12-23
 

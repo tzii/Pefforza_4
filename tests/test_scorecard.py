@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from pefforza.agent.difficulty import ExactAgent
+from pefforza.agent.difficulty import ExactAgent, build_opponent
 from pefforza.agent.oracle import OraclePosition, load_oracle_positions
 from pefforza.agent.search import BitPosition
 from pefforza.scorecard.__main__ import main
@@ -47,7 +47,14 @@ from pefforza.scorecard.render import (
     render_text,
     strength_block,
 )
-from pefforza.scorecard.run import PROFILES, _sha256, machine_info, run_scorecard
+from pefforza.scorecard.run import (
+    PROFILES,
+    _grade_parallel,
+    _sha256,
+    _worker_pool,
+    machine_info,
+    run_scorecard,
+)
 from pefforza.scorecard.run import RETIRED as RETIRED_METRICS
 from pefforza.scorecard.stats import percentile, percentile_ci, wilson, zero_failure_bound
 
@@ -247,6 +254,29 @@ def test_full_profile_grades_neural_on_the_heldout_set_only():
         "medium": 1,
         "easy": 1,
     }
+
+
+def test_worker_processes_give_the_same_hard_moves(monkeypatch):
+    # In reverse, in pieces of 4 and in two processes: neither the positions
+    # graded before nor the split may change a move of `hard`.
+    monkeypatch.setattr("pefforza.scorecard.run.PARALLEL_CHUNK", 4)
+    positions = [p for p in load_oracle_positions() if p.ply >= 14][::25]
+    assert len(positions) > 8
+    expected = [m.move for m in grade(build_opponent("hard"), positions).moves]
+    with _worker_pool(2) as pool:
+        assert pool is not None
+        graded = _grade_parallel(pool, "hard", positions[::-1])
+    assert [m.position for m in graded.moves] == positions[::-1]
+    assert [m.move for m in graded.moves] == expected[::-1]
+
+
+def test_one_job_grades_in_this_process_and_zero_is_refused():
+    with _worker_pool(1) as pool:
+        assert pool is None
+    with pytest.raises(ValueError, match="jobs"), _worker_pool(0):
+        pass
+    with pytest.raises(SystemExit):
+        main(["--jobs", "0"])
 
 
 def test_machine_fingerprint_names_os_cpu_and_python():
