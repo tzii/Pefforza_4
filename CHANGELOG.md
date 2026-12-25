@@ -8,6 +8,11 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Changed
+
+- `python -m pefforza.scorecard` grades `hard` on every CPU (`--jobs`), with
+  the same results; the timed tiers still run alone.
+
 ## [0.7.0] - 2026-12-23
 
 Measured strength of this release, from `benchmarks/scorecard.json`

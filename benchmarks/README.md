@@ -10,6 +10,11 @@ python -m pefforza.scorecard            # writes scorecard.json
 on the CI runner (GitHub Actions `ubuntu-latest`, the reference machine:
 the acceptance gates must pass there), and never edited by hand.
 
+`hard` is graded in `--jobs` processes (default: every CPU). Its move
+depends on the position alone, so the result does not depend on `--jobs`.
+Everything that looks at the clock runs one position at a time, with the
+workers idle.
+
 ## What it measures
 
 Each metric carries its sample size `n`, the count `k`, the rate and a 95%

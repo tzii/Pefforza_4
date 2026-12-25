@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -31,9 +32,18 @@ def _run(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="python -m pefforza.scorecard run")
     p.add_argument("--profile", choices=sorted(PROFILES), default="full")
     p.add_argument("--out", type=Path, default=Path("scorecard.json"))
+    p.add_argument(
+        "--jobs",
+        type=int,
+        default=os.cpu_count() or 1,
+        help="Processes for the tiers that never look at the clock (default: every CPU); "
+        "the results do not depend on it.",
+    )
     args = p.parse_args(argv)
+    if args.jobs < 1:
+        p.error("--jobs must be at least 1")
     command = "python -m pefforza.scorecard" + (f" --profile {args.profile}")
-    card = run_scorecard(PROFILES[args.profile], command)
+    card = run_scorecard(PROFILES[args.profile], command, jobs=args.jobs)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
     logger.info("wrote %s (%.0f s)", args.out, card["meta"]["duration_seconds"])

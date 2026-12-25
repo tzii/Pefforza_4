@@ -5,11 +5,15 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import logging
+import multiprocessing
 import os
 import platform
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
+from concurrent.futures import Executor, ProcessPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -52,6 +56,15 @@ NATIVE_SOLVER = {
 # it. It is graded on the held-out set with the other tiers.
 ORACLE_TIERS = ("impossible", "hard", "medium", "easy")
 SOURCES = ("line", "random")
+
+# Tiers graded in worker processes. Only a tier whose move depends on nothing
+# but the position qualifies: not on the clock (`impossible`), and not on the
+# positions it played before. `hard` searches to a fixed depth, and its table
+# only saves work, so grading it in pieces gives the same moves. Nothing timed
+# runs at the same time: the scorecard waits for the workers.
+PARALLEL_TIERS = ("hard",)
+# Positions per task: enough to share a search table, few enough to balance.
+PARALLEL_CHUNK = 50
 
 # Populations on which the tier must keep the game value on every move
 # (AGENTS.md: changes to the search or the book keep `impossible` at 100% on
@@ -255,13 +268,46 @@ def _agent(tier: str, profile: Profile) -> Agent:
     return build_opponent(tier, seed=0, strict=True)
 
 
+@contextmanager
+def _worker_pool(jobs: int) -> Iterator[Executor | None]:
+    """Worker processes for ``PARALLEL_TIERS``, or None to grade in this process.
+
+    Workers start on the first task and are spawned, not forked: a fork would
+    copy this process's threads' locks (PyTorch, OpenCV) in whatever state.
+    """
+    if jobs < 1:
+        raise ValueError("jobs must be >= 1")
+    if jobs == 1:
+        yield None
+        return
+    with ProcessPoolExecutor(jobs, mp_context=multiprocessing.get_context("spawn")) as pool:
+        yield pool
+
+
+def _grade_chunk(tier: str, positions: list[OraclePosition]) -> Grading:
+    return grade(build_opponent(tier, seed=0, strict=True), positions)
+
+
+def _grade_parallel(pool: Executor, tier: str, positions: list[OraclePosition]) -> Grading:
+    """``grade`` in pieces of ``PARALLEL_CHUNK``, joined in the order of ``positions``."""
+    chunks = [positions[i : i + PARALLEL_CHUNK] for i in range(0, len(positions), PARALLEL_CHUNK)]
+    parts = pool.map(_grade_chunk, [tier] * len(chunks), chunks)
+    return Grading(tuple(move for part in parts for move in part.moves))
+
+
 def _graded_metrics(
-    prefix: str, tier: str, positions: list[OraclePosition], profile: Profile
+    prefix: str,
+    tier: str,
+    positions: list[OraclePosition],
+    profile: Profile,
+    pool: Executor | None = None,
 ) -> dict[str, dict[str, object]]:
-    # A fresh agent per population matches one `evaluate --oracle` run.
-    agent = _agent(tier, profile)
     start = time.perf_counter()
-    graded: Grading = grade(agent, positions)
+    if pool is not None and tier in PARALLEL_TIERS:
+        graded: Grading = _grade_parallel(pool, tier, positions)
+    else:
+        # A fresh agent per population matches one `evaluate --oracle` run.
+        graded = grade(_agent(tier, profile), positions)
     logger.info("%-26s %4d positions in %.1fs", prefix, graded.n, time.perf_counter() - start)
     sources = graded.sources()
     fallbacks = sources.get("fallback", 0)
@@ -303,22 +349,26 @@ def _graded_metrics(
     return metrics
 
 
-def _oracle_metrics(profile: Profile) -> dict[str, dict[str, object]]:
+def _oracle_metrics(profile: Profile, pool: Executor | None = None) -> dict[str, dict[str, object]]:
     everything = load_oracle_positions()
     metrics: dict[str, dict[str, object]] = {}
     for tier in profile.tiers:
         for source in SOURCES:
             positions = [p for p in everything if p.source == source][:: profile.oracle_stride]
-            metrics.update(_graded_metrics(f"oracle.{source}.{tier}", tier, positions, profile))
+            metrics.update(
+                _graded_metrics(f"oracle.{source}.{tier}", tier, positions, profile, pool)
+            )
     return metrics
 
 
-def _heldout_metrics(profile: Profile) -> dict[str, dict[str, object]]:
+def _heldout_metrics(
+    profile: Profile, pool: Executor | None = None
+) -> dict[str, dict[str, object]]:
     heldout = default_heldout()
     metrics = leakage_metrics(heldout)
     for tier, stride in profile.heldout_strides:
         positions = list(heldout.positions[::stride])
-        metrics.update(_graded_metrics(f"heldout.{tier}", tier, positions, profile))
+        metrics.update(_graded_metrics(f"heldout.{tier}", tier, positions, profile, pool))
         metrics[f"heldout.{tier}.sample"] = {
             "kind": "info",
             "value": {"stride": stride, "of": len(heldout.positions)},
@@ -326,13 +376,15 @@ def _heldout_metrics(profile: Profile) -> dict[str, dict[str, object]]:
     return metrics
 
 
-def _tromp_move_metrics(profile: Profile) -> dict[str, dict[str, object]]:
+def _tromp_move_metrics(
+    profile: Profile, pool: Executor | None = None
+) -> dict[str, dict[str, object]]:
     """The tiers' opening moves, judged by Tromp's database (``graded_positions``)."""
     everything = graded_positions()
     metrics: dict[str, dict[str, object]] = {}
     for tier, stride in profile.tromp_move_strides:
         prefix = f"tromp.moves.{tier}"
-        graded = _graded_metrics(prefix, tier, list(everything[::stride]), profile)
+        graded = _graded_metrics(prefix, tier, list(everything[::stride]), profile, pool)
         # Every position is critical, win/draw/loss labels cannot tell the
         # fastest win from a slower one, and percentiles of sub-millisecond
         # book lookups would be judged on timer noise (the maximum stays).
@@ -352,24 +404,28 @@ def _tromp_move_metrics(profile: Profile) -> dict[str, dict[str, object]]:
     return metrics
 
 
-def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
+def run_scorecard(profile: Profile, command: str, *, jobs: int = 1) -> dict[str, Any]:
+    """Every metric of ``profile``; ``jobs`` processes grade ``PARALLEL_TIERS``."""
     started = dt.datetime.now(dt.timezone.utc)
     clock = time.perf_counter()
     metrics: dict[str, dict[str, object]] = {}
-    metrics.update(_perft_metrics(profile.perft_max_ply))
-    metrics.update(_oracle_metrics(profile))
-    if profile.tromp_stride is not None:
-        metrics.update(
-            tromp_metrics(stride=profile.tromp_stride, time_budget=profile.impossible_budget)
-        )
-    if profile.tromp_move_strides:
-        metrics.update(_tromp_move_metrics(profile))
-    if profile.pons_strides:
-        metrics.update(
-            pons_metrics(strides=dict(profile.pons_strides), time_budget=profile.impossible_budget)
-        )
-    if profile.heldout_strides:
-        metrics.update(_heldout_metrics(profile))
+    with _worker_pool(jobs) as pool:
+        metrics.update(_perft_metrics(profile.perft_max_ply))
+        metrics.update(_oracle_metrics(profile, pool))
+        if profile.tromp_stride is not None:
+            metrics.update(
+                tromp_metrics(stride=profile.tromp_stride, time_budget=profile.impossible_budget)
+            )
+        if profile.tromp_move_strides:
+            metrics.update(_tromp_move_metrics(profile, pool))
+        if profile.pons_strides:
+            metrics.update(
+                pons_metrics(
+                    strides=dict(profile.pons_strides), time_budget=profile.impossible_budget
+                )
+            )
+        if profile.heldout_strides:
+            metrics.update(_heldout_metrics(profile, pool))
     return {
         "schema": SCHEMA_VERSION,
         "meta": {
@@ -381,6 +437,7 @@ def run_scorecard(profile: Profile, command: str) -> dict[str, Any]:
             "machine": machine_info(),
             "started_utc": started.isoformat(timespec="seconds"),
             "duration_seconds": round(time.perf_counter() - clock, 1),
+            "jobs": jobs,
             # "c" (compiled core) or "python"; timings from different backends
             # are not comparable, like timings from different machines.
             "solver_backend": resolve_backend("auto"),
@@ -404,6 +461,7 @@ __all__ = [
     "EVERY_MOVE_PRESERVING",
     "NATIVE_SOLVER",
     "ORACLE_TIERS",
+    "PARALLEL_TIERS",
     "PROFILES",
     "RETIRED",
     "Profile",
