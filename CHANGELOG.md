@@ -8,32 +8,20 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
-### Changed
-
-- The exact solver finishes more proofs within the move budget: its
-  transposition table now hashes positions over the whole table instead of
-  indexing by the leftmost columns, which made most entries overwrite each
-  other. Scores are unchanged; both the compiled and the pure-Python search
-  visit far fewer nodes.
-- `python -m pefforza.scorecard` grades `hard` on every CPU (`--jobs`), with
-  the same results; the timed tiers still run alone.
-- The project website opens with the playable board. Three static figures
-  replace the scroll-driven tour, and the install commands can be copied.
-
-## [0.7.0] - 2026-12-23
+## [0.7.0] - 2026-12-26
 
 Measured strength of this release, from `benchmarks/scorecard.json`
-(`python -m pefforza.scorecard --profile full` on the CI runner, an Intel
-Xeon 6975P-C, with the compiled search core and 3 s per move; 95% Wilson
+(`python -m pefforza.scorecard --profile full` on the CI runner, an AMD
+EPYC 7763, with the compiled search core and 3 s per move; 95% Wilson
 intervals): `impossible` plays a value-preserving move on 1000/1000
 held-out positions (99.6-100%), 507/507 oracle game-line positions
-(99.2-100%), 175/179 random oracle positions (94.4-99.1%; 8 proofs did not
+(99.2-100%), 179/179 random oracle positions (97.9-100%; 1 proof did not
 finish within the budget) and all 12,574 opening positions that Tromp's
 database can judge; `hard` on 2912/3000 held-out positions (96.4-97.6%);
 `neural` on 2899/3000 (95.9-97.2%). The opening book agrees with all 67,557
 positions of Tromp's 8-ply database. The oracle set was deduplicated in
-this release, so its figures are not directly comparable with 0.6.0's.
-Vision is tested on rendered scenes only.
+this release, so its figures are not directly comparable with 0.6.1's.
+Vision is tested on rendered scenes only, not on real webcam footage.
 
 ### Added
 
@@ -53,7 +41,7 @@ Vision is tested on rendered scenes only.
   but returned nothing).
 - Full off-book opening-book coverage through ply 8 (`scripts/build_opening_book.py
   --all-ply 8`): `pefforza/agent/data/opening_book.xz` now holds 661,396
-  canonical entries (1.08 MiB), covering every reachable non-terminal
+  canonical entries (1.06 MiB), covering every reachable non-terminal
   position up to ply 8 — including all 67,557 positions of John Tromp's
   8-ply database — so joining a game in progress up to ply 8 plays
   perfectly in under a millisecond.
@@ -91,6 +79,21 @@ Vision is tested on rendered scenes only.
   the 3 s limit; some take longer than before because a finished proof is
   followed by the search for the quickest route. Pass `strong=False` to
   `ExactAgent` or `exact_agent` for the old behaviour.
+- The exact solver finishes more proofs within the move budget: its
+  transposition table now hashes positions over the whole table instead of
+  indexing by the leftmost columns, which made most entries overwrite each
+  other. Of 101 sampled positions from Tromp's database, 3 proofs do not
+  finish within 3 s instead of 29 (CI runs on the same CPU model). Scores
+  are unchanged; both the compiled and the pure-Python search visit far
+  fewer nodes.
+- The [project website](https://tzii.github.io/Pefforza_4/) opens with the
+  playable board. Three static figures replace the scroll-driven tour, and
+  the install commands can be copied.
+- `python -m pefforza.scorecard` grades `hard` on every CPU (`--jobs`), with
+  the same results; the timed tiers still run alone.
+- CI installs with `uv` and CPU-only PyTorch, and lints and type-checks in
+  one job for every supported Python version and OS. The wheel smoke test
+  still installs with `pip` and the default PyTorch, as users do.
 - `pefforza-physical` searches in a separate process: the camera picture
   keeps moving, and a result for a board that has changed since is dropped.
   In on-demand mode a rejected reading now also removes the old arrow.

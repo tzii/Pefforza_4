@@ -182,7 +182,7 @@ bug:
   the release workflow runs it on every wheel it publishes (CPython
   3.10-3.13; Linux x86_64 and aarch64, Windows x64, macOS arm64 and x86_64).
 
-The table slot is a multiplicative hash of the position key. Up to 0.7.0 it
+The table slot is a multiplicative hash of the position key. Up to 0.6.1 it
 was the key's low bits, which hold only the leftmost columns (three of them
 in a 2^21-entry table): 88% of lookups on the oracle's off-book positions
 met another position's entry. With the hash the same positions take about a
