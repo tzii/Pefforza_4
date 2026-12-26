@@ -365,10 +365,10 @@ python -m pefforza.agent.evaluate --model new.zip --opponent model --opponent-mo
 
 ### Project website
 
-The [GitHub Pages showcase](https://tzii.github.io/Pefforza_4/) lives in
+The [project website](https://tzii.github.io/Pefforza_4/) lives in
 [`website/`](https://github.com/tzii/Pefforza_4/blob/main/website/README.md).
-It includes a scroll-driven project tour and a standalone browser Connect
-Four demo. Requires Node.js 22.13 or later:
+It opens with a standalone browser Connect Four game, then explains the
+project briefly. Requires Node.js 22.13 or later:
 
 ```bash
 cd website

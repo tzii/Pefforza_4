@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useReducer, useRef } from 'react';
-import { ArrowDown, ArrowUpRight, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowDown, RotateCcw } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -87,7 +87,6 @@ export function Playground() {
   }, [state]);
   const win = winner(board);
   const line = winningCells(board);
-  const moveCount = board.filter((value) => value !== empty).length;
   const play = useCallback(
     (column: number) => dispatch({ type: 'human', column }),
     [],
@@ -219,62 +218,47 @@ export function Playground() {
 
   const message =
     phase === 'error'
-      ? 'The opponent paused.'
+      ? 'The AI did not answer.'
       : phase === 'thinking'
-        ? 'A little thinking. A little plotting.'
+        ? 'The AI is thinking.'
         : win === human
-          ? 'Well played. You connected four.'
+          ? 'You won.'
           : win === ai
-            ? 'Four in a row. The machine takes it.'
+            ? 'The AI won.'
             : phase === 'finished'
-              ? 'A full board. An even match.'
-              : moveCount
-                ? 'Back to you. Make it count.'
-                : 'You go first. Make it count.';
+              ? 'Draw. The board is full.'
+              : 'Your turn. You play red.';
+  // The disc beside the status shows whose turn it is, or who won.
+  const side = phase === 'finished' ? win : phase === 'ready' ? human : ai;
 
   return (
-    <div className="play-layout">
-      <div className="play-copy">
-        <h2>
-          Think you’ve
-          <br />
-          got <span className="serif">the edge?</span>
-        </h2>
-        <p>
-          One board. Two minds. No second guesses.
-          <br />
-          Drop your first disc and find out.
-        </p>
-        <div className="player-key">
-          <span>
-            <i className="key-disc red" /> YOU / RED
-          </span>
-          <span>
-            <i className="key-disc yellow" /> MACHINE / YELLOW
-          </span>
-        </div>
-        <div className="demo-note">
-          <Sparkles size={18} />
-          <p>
-            Play the browser demo up to Impossible — powered by the exported
-            exact opening book and bitboard solver. Run the Python project for
-            the compiled C core, neural agent, camera, and voice.
+    <>
+      <div className="game-controls">
+        <noscript>
+          <p className="noscript">
+            The game needs JavaScript. The Python version below runs without a
+            browser.
           </p>
-        </div>
-        <a
-          href="https://github.com/tzii/Pefforza_4#quick-start"
-          target="_blank"
-          rel="noreferrer"
-          className="text-link"
-        >
-          Meet the full engine <ArrowUpRight size={16} />
-        </a>
-      </div>
-      <div className="game-shell">
-        <div className="game-toolbar">
-          <span className="game-live">
-            <i className="status-dot" /> THE PLAYGROUND
-          </span>
+        </noscript>
+        <output className="game-status" aria-live="polite" aria-atomic="true">
+          {side !== empty && (
+            <span
+              className={`status-disc ${side === human ? 'red' : 'yellow'}`}
+              aria-hidden="true"
+            />
+          )}
+          <span>{message}</span>
+          {phase === 'error' && (
+            <button
+              type="button"
+              className="retry-button"
+              onClick={() => dispatch({ type: 'retry' })}
+            >
+              Try again
+            </button>
+          )}
+        </output>
+        <div className="game-actions">
           <Select
             value={difficulty}
             onValueChange={(value) => {
@@ -295,97 +279,80 @@ export function Playground() {
                 {difficulty.charAt(0).toUpperCase() + difficulty.slice(1)}
               </SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent alignItemWithTrigger={false} align="start">
               <SelectItem value="easy">Easy</SelectItem>
               <SelectItem value="medium">Medium</SelectItem>
               <SelectItem value="hard">Hard</SelectItem>
               <SelectItem value="impossible">Impossible</SelectItem>
             </SelectContent>
           </Select>
-        </div>
-        <output className="game-status" aria-live="polite" aria-atomic="true">
-          <span className={phase === 'thinking' ? 'thinking-text' : ''}>
-            {message}
-          </span>
-          {phase === 'error' && (
-            <button onClick={() => dispatch({ type: 'retry' })}>
-              Try again
-            </button>
-          )}
-        </output>
-        <fieldset
-          className={`game-board ${phase === 'finished' ? 'game-finished' : ''}`}
-          style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}
-          aria-label="Connect Four board"
-          aria-describedby="game-instructions"
-        >
-          <legend className="sr-only">Connect Four board</legend>
-          {Array.from({ length: cols }, (_, column) => (
-            <button
-              type="button"
-              data-column={column}
-              key={column}
-              className="game-column"
-              aria-disabled={phase !== 'ready' || board[column] !== empty}
-              aria-label={`Drop red disc in column ${column + 1}. ${
-                Array.from({ length: rows }, (_, r) => board[r * cols + column])
-                  .filter(Boolean)
-                  .map((value) => (value === human ? 'red' : 'yellow'))
-                  .join(', ') || 'Empty'
-              }.`}
-              onKeyDown={(event) => {
-                if (/^[1-7]$/.test(event.key)) {
-                  event.preventDefault();
-                  play(Number(event.key) - 1);
-                }
-              }}
-              onClick={() => play(column)}
-            >
-              <span className="column-pointer" aria-hidden="true">
-                <ArrowDown size={16} />
-              </span>
-              {Array.from({ length: rows }, (_, r) => {
-                const index = r * cols + column;
-                const value = board[index];
-                return (
-                  <span
-                    key={r}
-                    className={`game-cell ${value === human ? 'cell-red' : value === ai ? 'cell-yellow' : ''} ${line.includes(index) ? 'cell-winner' : ''}`}
-                  >
-                    <span
-                      key={`${state.round}-${value}`}
-                      className={`disc ${last === index ? 'disc-last' : ''}`}
-                      aria-hidden="true"
-                    >
-                      {value === human ? '×' : value === ai ? '○' : ''}
-                    </span>
-                  </span>
-                );
-              })}
-              <span className="column-label" aria-hidden="true">
-                {column + 1}
-              </span>
-            </button>
-          ))}
-        </fieldset>
-        <div className="game-bottom">
-          <span>
-            {String(moveCount).padStart(2, '0')} MOVES{' '}
-            <span className="muted">/ {rows * cols}</span>
-          </span>
           <button
-            className="reset-button"
+            type="button"
+            className="button"
             onClick={() => dispatch({ type: 'reset' })}
           >
-            <RotateCcw size={14} /> New game
+            <RotateCcw size={16} /> New game
           </button>
         </div>
         <p className="game-instructions" id="game-instructions">
-          Choose a column. Connect four discs in any direction.
-          <br />
-          Keyboard: Tab to the board, then use 1–7 or Enter.
+          Keyboard: tab to the board, then press 1 to 7.
         </p>
       </div>
-    </div>
+      <fieldset
+        className={`game-board ${phase === 'finished' ? 'game-finished' : ''}`}
+        style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}
+        aria-label="Connect Four board"
+        aria-describedby="game-instructions"
+      >
+        <legend className="sr-only">Connect Four board</legend>
+        {Array.from({ length: cols }, (_, column) => (
+          <button
+            type="button"
+            data-column={column}
+            key={column}
+            className="game-column"
+            aria-disabled={phase !== 'ready' || board[column] !== empty}
+            aria-label={`Drop red disc in column ${column + 1}. ${
+              Array.from({ length: rows }, (_, r) => board[r * cols + column])
+                .filter(Boolean)
+                .map((value) => (value === human ? 'red' : 'yellow'))
+                .join(', ') || 'Empty'
+            }.`}
+            onKeyDown={(event) => {
+              if (/^[1-7]$/.test(event.key)) {
+                event.preventDefault();
+                play(Number(event.key) - 1);
+              }
+            }}
+            onClick={() => play(column)}
+          >
+            <span className="column-pointer" aria-hidden="true">
+              <ArrowDown size={16} />
+            </span>
+            {Array.from({ length: rows }, (_, r) => {
+              const index = r * cols + column;
+              const value = board[index];
+              return (
+                <span
+                  key={r}
+                  className={`game-cell ${value === human ? 'cell-red' : value === ai ? 'cell-yellow' : ''} ${line.includes(index) ? 'cell-winner' : ''}`}
+                >
+                  <span
+                    key={`${state.round}-${value}`}
+                    className={`disc ${last === index ? 'disc-last' : ''}`}
+                    aria-hidden="true"
+                  >
+                    {value === human ? '×' : value === ai ? '○' : ''}
+                  </span>
+                </span>
+              );
+            })}
+            <span className="column-label" aria-hidden="true">
+              {column + 1}
+            </span>
+          </button>
+        ))}
+      </fieldset>
+    </>
   );
 }

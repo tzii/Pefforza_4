@@ -17,6 +17,8 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
   visit far fewer nodes.
 - `python -m pefforza.scorecard` grades `hard` on every CPU (`--jobs`), with
   the same results; the timed tiers still run alone.
+- The project website opens with the playable board. Three static figures
+  replace the scroll-driven tour, and the install commands can be copied.
 
 ## [0.7.0] - 2026-12-23
 

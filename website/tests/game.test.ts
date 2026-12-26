@@ -17,6 +17,11 @@ import {
   type Board,
 } from '../lib/game';
 import { ExactSolver, fromBoard, lookupBook } from '../lib/solver';
+import {
+  exampleBestColumn,
+  exampleBoard,
+  exampleOutcomes,
+} from '../lib/example';
 import { gameReducer } from '../components/playground';
 
 await test('browser rules match Python on 2,377 positions from 100 complete games', () => {
@@ -148,4 +153,17 @@ await test('browser exact solver preserves game value on all 24 exported Python 
       `move ${decision.move} (score ${score}) lost value vs best ${best} on ${item.moves.join('')}`,
     );
   }
+});
+
+await test('the How it works figures show exact outcomes for the AI', () => {
+  const solver = new ExactSolver();
+  const outcomes = legalColumns(exampleBoard).map((column) => {
+    // The value is for the human, who moves next.
+    const value = solver.solveWeak(
+      fromBoard(drop(exampleBoard, column, ai)!, human),
+    )!;
+    return value > 0 ? 'Loss' : value < 0 ? 'Win' : 'Draw';
+  });
+  assert.deepEqual(outcomes, [...exampleOutcomes]);
+  assert.equal(chooseMove(exampleBoard, 'impossible'), exampleBestColumn);
 });
