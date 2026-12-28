@@ -14,7 +14,7 @@ limits, the improvement roadmap, and a glossary of project terms.
    shifts and masks instead of array scans, which makes the `hard` tier an
    order of magnitude faster than the matrix baseline it is pinned to.
 2. **Opening book lookup**: the book is a sorted array of 661k canonical keys
-   (1.08 MiB compressed, loaded once) covering every AI-line position up to
+   (1.06 MiB compressed, loaded once) covering every AI-line position up to
    ply 17 and every reachable off-book position up to ply 8; a lookup is one
    binary search, answered in well under a millisecond.
 3. **Interleaved root proofs**: past the book, `solve_root` gives every
@@ -45,15 +45,16 @@ limits, the improvement roadmap, and a glossary of project terms.
    positions. Every fallback move is logged at INFO level
    (`impossible: no proof within ... s at ply ...`), so a game shows when
    the tier was not playing a proven move.
-2. **Without the compiled search, proofs depend on the CPU**: past the
-   book a move is proven only when the proof fits the 3 s budget. With the
-   compiled search the slowest game-line move of the oracle set takes
-   0.008 s on the CI runner and the slowest held-out move 1.7 s (README
-   tables). The pure-Python search, used when the extension was not built
-   or with `PEFFORZA_PURE_PYTHON=1`, is much slower:
-   there one game-line position (`444443333147667773`, about 7 ms in C)
-   needs 4.3 s on a Ryzen 5 5600X and is lost to the fallback, and 27 of
-   the 1,000 held-out positions were lost on the CI runner.
+2. **Without the compiled search, proofs depend on the CPU**: past the book
+   a move is proven only when the proof fits the 3 s budget. With the
+   compiled search the slowest game-line move of the oracle set takes 0.019
+   s on the CI runner and the slowest held-out move 0.24 s
+   (`benchmarks/scorecard.json`). The pure-Python search, used when the
+   extension was not built or with `PEFFORZA_PURE_PYTHON=1`, is much slower:
+   before 0.7.0 improved the transposition table, one game-line position
+   (`444443333147667773`, about 7 ms in C) needed 4.3 s there on a Ryzen 5
+   5600X and was lost to the fallback, and 27 of the 1,000 held-out
+   positions were lost on the CI runner.
 3. **Fastest win past the book needs the compiled search**: after proving a
    win or a loss, `impossible` uses what is left of the move budget to find
    the fastest win or the slowest loss, keeping the proven move on timeout.

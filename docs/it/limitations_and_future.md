@@ -15,7 +15,7 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
    livello `hard` un ordine di grandezza più veloce della baseline a matrice
    a cui è vincolato.
 2. **Lookup dell'opening book**: il book è un array ordinato di 661k chiavi
-   canoniche (1,08 MiB compressi, caricato una volta) che copre tutte le
+   canoniche (1,06 MiB compressi, caricato una volta) che copre tutte le
    posizioni lungo le linee dell'IA fino al ply 17 e tutte le posizioni
    raggiungibili fuori book fino al ply 8; un lookup è una ricerca binaria,
    risolta in molto meno di un millisecondo.
@@ -54,13 +54,14 @@ attuali, la roadmap di miglioramento e un glossario dei termini del progetto.
 2. **Senza la ricerca compilata, le dimostrazioni dipendono dalla CPU**:
    oltre il book una mossa è dimostrata solo se la dimostrazione rientra nel
    budget di 3 s. Con la ricerca compilata la mossa più lenta delle linee di
-   gioco dell'oracolo richiede 0,008 s sul runner di CI e la più lenta del
-   set held-out 1,7 s (tabelle del README). La ricerca in Python puro, usata
-   quando l'estensione non è stata compilata o con `PEFFORZA_PURE_PYTHON=1`,
-   è molto più lenta: lì una posizione delle linee di gioco
-   (`444443333147667773`, circa 7 ms in C) richiede 4,3 s su un Ryzen 5
-   5600X e finisce al ripiego, e sul runner di CI 27 delle 1.000 posizioni
-   held-out hanno perso il valore.
+   gioco dell'oracolo richiede 0,019 s sul runner di CI e la più lenta del
+   set held-out 0,24 s (`benchmarks/scorecard.json`). La ricerca in Python
+   puro, usata quando l'estensione non è stata compilata o con
+   `PEFFORZA_PURE_PYTHON=1`, è molto più lenta: prima che la 0.7.0
+   migliorasse la tabella delle trasposizioni, una posizione delle linee di
+   gioco (`444443333147667773`, circa 7 ms in C) richiedeva lì 4,3 s su un
+   Ryzen 5 5600X e finiva al ripiego, e sul runner di CI 27 delle 1.000
+   posizioni held-out perdevano il valore.
 3. **La vittoria più rapida oltre il book richiede la ricerca compilata**:
    dopo aver dimostrato una vittoria o una sconfitta, `impossible` usa il
    budget residuo della mossa per trovare la vittoria più rapida o la

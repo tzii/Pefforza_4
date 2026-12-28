@@ -153,7 +153,7 @@ every pull request and fails on any regression
 `impossible` is not perfect yet. Past its book it proves a move only when
 the proof fits the 3 s budget, so how often it falls back to the
 tactically-safe move - and whether that loses a won game - depends on the
-CPU. Its random-position misses are off-book positions, the kind it meets
+CPU. The positions at risk are off-book ones, the kind it meets
 when it joins a game in progress (for example on a physical board).
 
 `neural` plays from the network alone, without search. Head-to-head
