@@ -8,7 +8,7 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-26
+## [0.7.0] - 2026-12-28
 
 Measured strength of this release, from `benchmarks/scorecard.json`
 (`python -m pefforza.scorecard --profile full` on the CI runner, an AMD
