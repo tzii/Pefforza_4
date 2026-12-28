@@ -191,7 +191,7 @@ class BoardDetector:
             return False
         if self.corners is not None:
             pitch = float(np.linalg.norm(self.corners[1] - self.corners[0])) / self.cols
-            shift = float(np.linalg.norm(detected - self.corners, axis=1).max())
+            shift = float(np.max(np.linalg.norm(detected - self.corners, axis=1)))
             if pitch > 0 and shift < min_shift_frac * pitch:
                 return False
         try:

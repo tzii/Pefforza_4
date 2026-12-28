@@ -102,8 +102,10 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
+      # NumPy 2.6.0 stubs trigger a ~40x mypy slowdown (~1.5m -> ~66m); cap here
+      # only so the test matrix and wheel jobs still exercise NumPy 2.6+.
       - name: Install runtime + dev dependencies
-        run: uv pip install --system -r requirements-dev.txt -e .
+        run: uv pip install --system -r requirements-dev.txt "numpy<2.6" -e .
 
       - name: Ruff (lint)
         run: python -m ruff check .
