@@ -19,7 +19,8 @@ python -m pytest --cov=pefforza
 ```
 
 CI runs the suite on Python 3.10-3.13 (Ubuntu) plus Windows and macOS; one
-job runs ruff, and mypy for each of those Python versions and systems. CI
+job runs ruff, and mypy for Python 3.12+ and each of those systems; the
+3.10 and 3.11 legs run their own mypy, with the older NumPy they install. CI
 enforces a coverage floor (`fail_under` in `pyproject.toml`, a ratchet that
 only goes up). Every leg must build the
 compiled search core; one leg (Ubuntu, Python 3.10) runs the whole suite on

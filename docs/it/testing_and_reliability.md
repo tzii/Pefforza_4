@@ -20,7 +20,9 @@ python -m pytest --cov=pefforza
 ```
 
 La CI esegue la suite su Python 3.10-3.13 (Ubuntu) e su Windows e macOS; un
-solo job esegue ruff, e mypy per ognuna di quelle versioni e sistemi. La CI
+solo job esegue ruff, e mypy per Python 3.12+ e ognuno di quei sistemi; i job
+3.10 e 3.11 eseguono mypy per conto proprio, con la NumPy meno recente che
+installano. La CI
 impone una soglia minima di copertura (`fail_under` in `pyproject.toml`, un
 "cricchetto" che può solo salire). Ogni job deve
 compilare il nucleo di ricerca in C; uno (Ubuntu, Python 3.10) esegue

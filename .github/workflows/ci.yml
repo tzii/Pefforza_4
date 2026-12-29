@@ -60,11 +60,11 @@ jobs:
       - name: Compiled solver is built
         run: python -c "from pefforza.agent.search.perfect import c_solver_available; assert c_solver_available()"
 
-      # The static-checks job covers every other Python version and OS. This leg
-      # checks against the oldest dependencies CI installs (NumPy 2.2 is the
-      # last release for Python 3.10), whose stubs differ.
-      - name: Mypy (type check, oldest dependencies)
-        if: matrix.python-version == '3.10'
+      # The static-checks job covers the other Python versions and OSes. These
+      # legs check against the older NumPy their Python installs (2.2 on 3.10,
+      # 2.4 on 3.11): the stubs of NumPy 2.5+ need Python 3.12.
+      - name: Mypy (type check, older NumPy)
+        if: matrix.python-version == '3.10' || matrix.python-version == '3.11'
         run: python -m mypy
 
       - name: Browser preview (Node)
@@ -84,8 +84,9 @@ jobs:
           PEFFORZA_PURE_PYTHON: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.10' && '1' || '' }}
 
   # Lint and types do not depend on the machine: ruff reads the source, and
-  # mypy checks any Python version and OS from one environment. One job with
-  # every target the test legs run on, instead of one check per leg.
+  # mypy checks several Python versions and OSes from one environment. One job
+  # covers every target its NumPy supports (3.12+); the 3.10 and 3.11 test legs
+  # check their own.
   static-checks:
     name: Lint & type check
     runs-on: ubuntu-latest
@@ -113,9 +114,9 @@ jobs:
 
       # In parallel, one cache directory each. `xargs` exits non-zero if any
       # of them fails.
-      - name: Mypy (type check, every supported Python and OS)
+      - name: Mypy (type check, Python 3.12+ on every OS)
         run: |
-          printf '%s\n' "linux 3.11" "linux 3.12" "linux 3.13" "win32 3.13" "darwin 3.13" |
+          printf '%s\n' "linux 3.12" "linux 3.13" "win32 3.13" "darwin 3.13" |
             xargs -P 4 -L 1 bash -c '
               out=$(python -m mypy --platform "$0" --python-version "$1" --cache-dir ".mypy_cache/$0-$1" 2>&1)
               status=$?

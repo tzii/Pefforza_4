@@ -148,3 +148,10 @@ check_untyped_defs = true
 [[tool.mypy.overrides]]
 module = ["pefforza.rules", "pefforza.constants", "pefforza.envs.*"]
 disallow_untyped_defs = true
+
+# One nested NumPy call in this module takes mypy tens of minutes with NumPy
+# 2.6's stubs (python/mypy#22770). `import gymnasium` pulls it in; Pefforza
+# does not use it.
+[[tool.mypy.overrides]]
+module = ["gymnasium.wrappers.transform_observation"]
+follow_imports = "skip"
