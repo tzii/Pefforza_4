@@ -8,6 +8,11 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Added
+- After a desktop game, retry a move that cost you a win or draw with `T`.
+  Both games show a replay code for `pefforza-review` and accept `--position`
+  to resume from a decision. Unresolved moves are listed separately.
+
 ### Fixed
 - Scoring now distinguishes a completed proof from a timed-out search for the fastest win or slowest loss.
 - Strict ONNX evaluation rejects malformed or non-finite logits. Casual play announces a switch to the heuristic.

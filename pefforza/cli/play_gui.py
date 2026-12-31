@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import numpy as np
 import pygame
@@ -19,15 +21,16 @@ from pefforza.agent.minimax import find_immediate_win
 from pefforza.cli.gui_game import GameSession, OpponentWorker
 from pefforza.cli.gui_view import (
     BG,
-    BUTTONS,
     HEIGHT,
     WIDTH,
     GameView,
+    buttons_for,
     column_at,
     map_pointer,
     viewport,
 )
 from pefforza.cli.lessons import LESSONS
+from pefforza.cli.review import Review, TurningPoint, practice_moves, replay_code, review
 from pefforza.constants import COLS, DEFAULT_MODEL_PATH, ROWS
 from pefforza.rules import available_columns, check_winner, next_open_row
 
@@ -98,6 +101,40 @@ class GameApp:
         self.lesson_index: int | None = None
         self.lesson_attempted = False
         self.lesson_solved = False
+        self._reviews = ThreadPoolExecutor(max_workers=1)
+        self._cancel = Event()
+        self._pending_review: Future[Review] | None = None
+        self.turning_point: TurningPoint | None = None
+        self.review_status = ""
+        self.unresolved: list[int] = []
+
+    def _cancel_review(self) -> None:
+        self._cancel.set()
+        if self._pending_review is not None:
+            self._pending_review.cancel()
+            self._pending_review = None
+        self.turning_point = None
+        self.review_status = ""
+        self.unresolved = []
+
+    def _poll_review(self) -> None:
+        if self._pending_review is None or not self._pending_review.done():
+            return
+        future, self._pending_review = self._pending_review, None
+        try:
+            result = future.result()
+        except Exception:
+            logger.exception("Game review failed")
+            self.review_status = "Review unavailable. You can still save the replay code."
+            return
+        self.turning_point = result.human_mistake
+        self.unresolved = result.unresolved
+        if self.turning_point:
+            self.review_status = self.turning_point.describe() + " This assumes perfect play."
+        elif result.unresolved:
+            self.review_status = "No proven mistake by X."
+        else:
+            self.review_status = "You kept the best possible outcome on every turn."
 
     def load_lesson(self, index: int) -> None:
         self.lesson_index = index % len(LESSONS)
@@ -113,6 +150,7 @@ class GameApp:
         return self.difficulty.title()
 
     def restart(self) -> None:
+        self._cancel_review()
         self.worker.cancel()
         self.animation = None
         self.hint_col = None
@@ -126,6 +164,15 @@ class GameApp:
                 self.session.play(col)
             self.session.status = lesson.prompt
 
+    def load_position(self, moves: list[int]) -> None:
+        """Restore a validated history up to X's decision without starting the opponent."""
+        self.lesson_index = None
+        self.restart()
+        for col in moves:
+            self.session.play(col)
+        self.selected_col = COLS // 2
+        self.session.status = f"Move {len(moves) + 1}. Try a different line or press H for a hint."
+
     def commit_drop(self, col: int) -> None:
         if not self.session.play(col):
             return
@@ -137,6 +184,14 @@ class GameApp:
                 self.session.status = lesson.explanation
             else:
                 self.session.status = "Not quite. Press U to retry, or H for an explanation."
+        elif self.session.game_over:
+            code = replay_code(self.session.moves)
+            print(f"Review this game with pefforza-review {code}")
+            self.review_status = "Checking your moves with the exact solver..."
+            self._cancel = Event()
+            self._pending_review = self._reviews.submit(
+                review, code, for_retry=True, cancel=self._cancel
+            )
 
     def command(self, name: str) -> None:
         if name == "lessons":
@@ -159,8 +214,11 @@ class GameApp:
             return
         if name == "restart":
             self.restart()
+        elif name == "retry" and self.session.game_over and self.turning_point:
+            self.load_position(self.session.moves[: self.turning_point.turn - 1])
         elif name == "undo":
             pending_human = self.animation is not None and self.animation[2] == 1
+            self._cancel_review()
             self.worker.cancel()
             self.animation = None
             self.hint_col = None
@@ -169,7 +227,7 @@ class GameApp:
                 self.session.status = "Drop cancelled. Your turn."
             else:
                 self.session.undo()
-        elif name == "hint" and self.animation is None:
+        elif name == "hint" and self.animation is None and not self.session.game_over:
             self.notice = ""
             self.hint_col = self.session.hint()
             if self.hint_col is not None:
@@ -209,7 +267,7 @@ class GameApp:
                 self.selected_col = col
                 self.hint_col = None
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            for name, rect in BUTTONS.items():
+            for name, rect in buttons_for(self).items():
                 if rect.collidepoint(event.pos):
                     self.command(name)
                     return
@@ -222,6 +280,7 @@ class GameApp:
                 self.running = False
             elif event.key in (
                 pygame.K_r,
+                pygame.K_t,
                 pygame.K_u,
                 pygame.K_h,
                 pygame.K_d,
@@ -231,6 +290,7 @@ class GameApp:
                 self.command(
                     {
                         pygame.K_r: "restart",
+                        pygame.K_t: "retry",
                         pygame.K_u: "undo",
                         pygame.K_h: "hint",
                         pygame.K_d: "difficulty",
@@ -261,7 +321,10 @@ class GameApp:
             self.commit_drop(col)
         if self.lesson_index is not None:
             return
-        if self.session.game_over or self.session.current_player == 1:
+        if self.session.game_over:
+            self._poll_review()
+            return
+        if self.session.current_player == 1:
             return
         if not self.worker.busy:
             self.worker.request(self.session.board, self.session.current_player)
@@ -279,13 +342,16 @@ class GameApp:
                 self.notice = "AI unavailable this turn; a legal fallback was played."
 
     def close(self) -> None:
+        self._cancel_review()
+        self._reviews.shutdown(wait=False, cancel_futures=True)
         self.worker.close()
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Play Connect Four. Click or use 1-7; R new round, U undo, H hint, D difficulty."
+            "Play Connect Four. Click or use 1-7. R new round, U undo, H hint, D difficulty, "
+            "T retry a proven mistake after the game."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Difficulty tiers:\n" + describe_difficulties(),
@@ -293,7 +359,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--difficulty", choices=DIFFICULTY_NAMES, default=DEFAULT_DIFFICULTY)
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL_PATH)
     parser.add_argument("--seed", type=int, default=None)
-    parser.add_argument("--lessons", action="store_true", help="Start with six tactical lessons.")
+    start = parser.add_mutually_exclusive_group()
+    start.add_argument("--lessons", action="store_true", help="Start with six tactical lessons.")
+    start.add_argument(
+        "--position", type=practice_moves, metavar="MOVES", help="Replay columns 1-7 to X's turn."
+    )
     parser.add_argument("--no-animate", action="store_true", help="Place pieces without motion.")
     return parser.parse_args(argv)
 
@@ -315,6 +385,8 @@ def main(argv: list[str] | None = None) -> int:
     app = GameApp(args.difficulty, args.seed, args.model, animate=not args.no_animate)
     if args.lessons:
         app.load_lesson(0)
+    elif args.position:
+        app.load_position(args.position)
     try:
         desktop = pygame.display.Info()
         size = (min(WIDTH, desktop.current_w - 80), min(HEIGHT, desktop.current_h - 80))

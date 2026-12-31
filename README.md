@@ -255,6 +255,34 @@ python play_cli.py --difficulty medium --voice      # easier opponent + TTS
 python play_cli.py --difficulty neural --model my.zip
 ```
 
+### Review a game
+
+After a desktop round, the solver checks your moves in order. If it proves
+you gave up a win or draw, choose **Try this turn again** or press `T`.
+You play X from the position just before that move, against the same
+difficulty. Hints and undo still work. Press `R` to start a fresh round.
+
+Both games print a replay code. Each digit is a column from 1 to 7, starting
+with X. Join the two lines if the desktop display wraps a long game.
+
+```bash
+pefforza-review 4433221        # review both players, even for a partial game
+pefforza-gui --position 44     # retry move 3 on the desktop
+pefforza-cli --position 44     # or play it in the terminal
+```
+
+In this game X won, but on move three, column 3 gave O a forced win.
+Column 4 would have kept X's winning position. The review shows the board
+before the mistake and gives both retry commands. You can also supply any
+legal, unfinished sequence ending with O's move to `--position`.
+
+The opening book and exact solver compare wins, draws and losses for the
+player moving. A slower win still counts as a win. A search that runs out of
+time leaves that move **unresolved**, so an earlier mistake may be unknown.
+Use `pefforza-review 4433221 --seconds 1` to allow more time per move
+(default 0.1 seconds, maximum 10). From a checkout, use
+`python -m pefforza.cli.review` with the same arguments.
+
 ### Desktop playground
 
 ```bash
@@ -274,6 +302,7 @@ process, so the window never freezes and every control works while it thinks.
 | Left / Right, then `Enter` or `Space` | Choose a column and drop |
 | `H` | Hint: a win, a block, or a move that avoids an immediate loss, with the reason |
 | `U` | Undo to your previous decision, even while the AI thinks or after the game |
+| `T` | Retry a proven mistake after the game |
 | `R` | New round |
 | `D` | Next difficulty (starts a new round) |
 | `L` / `N` | Lessons on or off / next lesson |
