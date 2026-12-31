@@ -116,12 +116,16 @@ procedure: [benchmarks/README.md](../benchmarks/README.md).
 3. **Untrusted camera readings**: `BoardStateValidator` rejects readings
    that violate gravity, turn order, outcome consistency or the history, so
    a hand over the board never becomes a position; `--watch` additionally
-   requires a reading to be stable for several frames.
+   requires a reading to be stable for several frames. If the same position
+   returns after an occlusion, the camera can readjust its color thresholds
+   without starting another search or repeating the voice announcement.
 4. **Self-checking adaptation**: new color thresholds are committed only if
    they reproduce the validated reading exactly.
 5. **AI move sanitization**: an agent returning an illegal column is
    replaced by a legal one; the neural tier masks full columns out of its
-   policy in the first place.
+   policy in the first place. ONNX evaluation requires one batch of seven
+   finite floating-point scores. A malformed result stops grading. During
+   casual play the interface reports a switch to the medium heuristic.
 6. **Fallbacks**: a missing or unreadable `neural` checkpoint (or missing
    `stable-baselines3`) falls back to the heuristic; a missing or corrupt
    opening book logs a warning and the exact solver plays the opening with

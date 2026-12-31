@@ -457,6 +457,7 @@ def test_solve_root_strong_keeps_proven_win_when_refinement_times_out(monkeypatc
     monkeypatch.setattr(solver, "_solve_score_in_window", timeout_refine)
     result = solver.solve_root(win_pos, time_budget=3.0, strong=True)
     assert result.proven and result.outcome == "proven_win"
+    assert result.refinement_timed_out
     assert solver.solve(win_pos.played(result.move), weak=True).score == -1
 
 

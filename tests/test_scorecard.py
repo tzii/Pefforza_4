@@ -163,6 +163,36 @@ def test_instrumented_impossible_reports_provenance():
     assert agent.source == "safety_net"
 
 
+def test_refinement_timeout_only_affects_distance(monkeypatch):
+    from pefforza.agent.search import RootResult
+    from pefforza.scorecard import run as runner
+
+    agent = instrumented_impossible()
+    agent.inner.book = None
+    monkeypatch.setattr(runner, "_agent", lambda *_: agent)
+    position = _position("", [3, 4, 0, 0, 0, 0, 0])
+
+    def measure(timed_out):
+        monkeypatch.setattr(
+            agent.inner.solver,
+            "solve_root",
+            lambda *a, **k: RootResult(
+                0 if timed_out else 1, "proven_win", True, 15, 0.01, timed_out
+            ),
+        )
+        return runner._graded_metrics("x", "impossible", [position], PROFILES["smoke"])
+
+    fast, slow = measure(False), measure(True)
+    assert slow["x.unfinished_proofs"]["value"] == 0
+    assert slow["x.unfinished_refinements"]["value"] == 1
+    assert slow["x.value_preserving"]["deterministic"] is True
+    assert fast["x.exactly_optimal"]["deterministic"] is True
+    assert slow["x.exactly_optimal"]["deterministic"] is False
+    assert (
+        _status(_card(fast), _card(slow, fingerprint="slower"), "x.exactly_optimal") == NOT_JUDGED
+    )
+
+
 def test_exact_agent_records_book_proof_and_fallback(caplog):
     caplog.set_level(logging.INFO, logger="pefforza.agent.difficulty")
     agent = ExactAgent(time_budget=5.0)
@@ -234,6 +264,7 @@ def test_smoke_scorecard_has_meta_and_metrics(smoke_card):
     assert metrics["tromp.moves.impossible.value_preserving"]["n"] == 126  # every 100th
     assert metrics["tromp.moves.impossible.sample"]["value"] == {"stride": 100, "of": 12_574}
     assert "tromp.moves.impossible.exactly_optimal" not in metrics  # labels are win/draw/loss
+    assert "tromp.moves.impossible.unfinished_refinements" not in metrics
     assert "tromp.moves.impossible.latency_max" in metrics
     assert "tromp.moves.impossible.latency_p99" not in metrics  # only timer noise
     assert metrics["heldout.disjoint"]["value"] is True

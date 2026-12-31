@@ -52,7 +52,14 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install runtime + dev dependencies
-        run: uv pip install --system -r requirements-dev.txt -e .
+        shell: bash
+        run: |
+          # Exercise the real export and CPU runtime alongside the stubbed failure cases.
+          if [[ "${{ matrix.python-version }}" == "3.12" ]]; then
+            uv pip install --system -r requirements-dev.txt -e ".[onnx]"
+          else
+            uv pip install --system -r requirements-dev.txt -e .
+          fi
 
       # The C search core is optional at install time (pure Python without a
       # compiler), but every CI runner has a compiler: a missing extension

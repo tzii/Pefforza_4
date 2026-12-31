@@ -121,6 +121,7 @@ class ExactDecision:
     source: DecisionSource
     outcome: str | None
     elapsed: float
+    refinement_timed_out: bool = False
 
 
 class ExactAgent:
@@ -175,7 +176,7 @@ class ExactAgent:
         )
         move = result.move if result.move in valid else valid[0]
         source: DecisionSource = "proven" if result.proven and move == result.move else "fallback"
-        decided = self._decide(move, source, result.outcome, start)
+        decided = self._decide(move, source, result.outcome, start, result.refinement_timed_out)
         if source == "fallback":
             # Every unfinished proof is visible in the log, not only in the scorecard.
             logger.info(
@@ -189,8 +190,17 @@ class ExactAgent:
             )
         return decided
 
-    def _decide(self, move: int, source: DecisionSource, outcome: str | None, start: float) -> int:
-        self.last_decision = ExactDecision(move, source, outcome, time.perf_counter() - start)
+    def _decide(
+        self,
+        move: int,
+        source: DecisionSource,
+        outcome: str | None,
+        start: float,
+        refinement_timed_out: bool = False,
+    ) -> int:
+        self.last_decision = ExactDecision(
+            move, source, outcome, time.perf_counter() - start, refinement_timed_out
+        )
         return move
 
 
@@ -310,9 +320,21 @@ def build_opponent(
             from pefforza.agent.onnx_export import onnx_agent
 
             try:
-                return onnx_agent(path)
+                policy = onnx_agent(path)
             except Exception as exc:
                 return unavailable(f"Failed to load ONNX model {path} ({exc})")
+            if strict:
+                return policy
+
+            def casual_policy(board: Board, my_id: int, valid: list[int]) -> int:
+                nonlocal policy
+                try:
+                    return policy(board, my_id, valid)
+                except ModelUnavailableError as exc:
+                    policy = unavailable(str(exc))
+                    return policy(board, my_id, valid)
+
+            return casual_policy
 
         try:
             from stable_baselines3 import PPO  # local import; optional dep

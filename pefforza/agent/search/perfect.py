@@ -197,6 +197,8 @@ class RootResult:
     proven: bool
     nodes: int
     elapsed: float
+    # A clock-limited choice among proven moves affects distance, not game value.
+    refinement_timed_out: bool = False
 
 
 def opening_fallback_move(position: BitPosition) -> int:
@@ -460,6 +462,7 @@ class PerfectSolver:
                         proven_losing.add(col)
                 allowance *= 4
 
+            refinement_timed_out = False
             if proven_win is not None:
                 best = proven_win
                 if strong and len(ordered) > 1:
@@ -468,12 +471,18 @@ class PerfectSolver:
                         for col in MOVE_ORDER
                         if col in ordered and col not in proven_losing and col not in proven_draws
                     ]
-                    max_win = (TOTAL_CELLS - 1 - position.moves) // 2
-                    best = self._refine_strong(
-                        position, candidates, proven_win, min_score=1, max_score=max_win
-                    )
+                    if len(candidates) > 1:
+                        max_win = (TOTAL_CELLS - 1 - position.moves) // 2
+                        best, refinement_timed_out = self._refine_strong(
+                            position, candidates, proven_win, min_score=1, max_score=max_win
+                        )
                 return RootResult(
-                    best, "proven_win", True, self._nodes, time.perf_counter() - start
+                    best,
+                    "proven_win",
+                    True,
+                    self._nodes,
+                    time.perf_counter() - start,
+                    refinement_timed_out,
                 )
 
             if not timed_out and not proven_draws:
@@ -481,10 +490,17 @@ class PerfectSolver:
                 if strong and len(ordered) > 1:
                     candidates = [col for col in MOVE_ORDER if col in ordered]
                     min_loss = -((TOTAL_CELLS - 2 - position.moves) // 2)
-                    best = self._refine_strong(
+                    best, refinement_timed_out = self._refine_strong(
                         position, candidates, best, min_score=min_loss, max_score=-1
                     )
-                return RootResult(best, "all_lost", True, self._nodes, time.perf_counter() - start)
+                return RootResult(
+                    best,
+                    "all_lost",
+                    True,
+                    self._nodes,
+                    time.perf_counter() - start,
+                    refinement_timed_out,
+                )
         finally:
             self._deadline = None
 
@@ -511,12 +527,11 @@ class PerfectSolver:
         *,
         min_score: int,
         max_score: int,
-    ) -> int:
+    ) -> tuple[int, bool]:
         """Refine an already-proven move to the fastest win or slowest loss.
 
         Runs within the active ``self._deadline``. If the deadline expires,
-        returns the best proven move discovered so far (at least as strong
-        as ``initial_move``).
+        returns the best proven move discovered so far and a timeout flag.
         """
         best_move = initial_move
         try:
@@ -538,8 +553,8 @@ class PerfectSolver:
                 best_move = col
                 best_score = -exact_child
         except PerfectSearchTimeoutError:
-            pass
-        return best_move
+            return best_move, True
+        return best_move, False
 
     def _root_hint(self, position: BitPosition) -> int | None:
         """Best-move hint for root ordering, mirror-corrected.

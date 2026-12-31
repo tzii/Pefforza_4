@@ -44,6 +44,7 @@ class GradedMove:
     critical: bool
     seconds: float
     source: str | None  # impossible only: book / proven / fallback / safety_net
+    refinement_timed_out: bool = False
 
 
 @dataclass(frozen=True)
@@ -95,6 +96,7 @@ def grade(agent: Agent, positions: Iterable[OraclePosition]) -> Grading:
         move = int(agent(board, position.to_move, valid))
         seconds = time.perf_counter() - start
         source = agent.source if isinstance(agent, _Instrumented) else None
+        decision = agent.inner.last_decision if isinstance(agent, _Instrumented) else None
         graded.append(
             GradedMove(
                 position=position,
@@ -104,6 +106,7 @@ def grade(agent: Agent, positions: Iterable[OraclePosition]) -> Grading:
                 critical=is_critical(position),
                 seconds=seconds,
                 source=source,
+                refinement_timed_out=decision is not None and decision.refinement_timed_out,
             )
         )
     return Grading(tuple(graded))

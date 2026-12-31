@@ -74,9 +74,59 @@ def test_onnx_agent_swaps_perspective_and_masks_illegal_columns():
     )
 
 
-def test_onnx_agent_handles_short_logit_output_and_loads_via_onnxruntime(monkeypatch):
-    short_session = _FakeSession(lambda _obs: [1.0, 2.0])
-    assert onnx_agent("unused.onnx", session=short_session)(empty_board(), 1, [2, 4]) == 2
+@pytest.mark.parametrize(
+    "output",
+    [
+        [],
+        [np.zeros(2)],
+        [np.zeros(COLS)],
+        [np.zeros((2, COLS))],
+        [np.zeros((1, COLS + 1))],
+        [np.zeros((1, COLS), dtype=np.int32)],
+        [np.full((1, COLS), np.nan)],
+        [np.full((1, COLS), np.inf)],
+        [np.ones((1, COLS))] * 2,
+    ],
+)
+def test_invalid_onnx_is_never_graded(tmp_path, monkeypatch, output):
+    from pefforza.agent.evaluate import main as evaluate
+
+    model = tmp_path / "model.onnx"
+    model.touch()
+    session = _FakeSession(None)
+    session.run = lambda *_: output
+    monkeypatch.setitem(
+        __import__("sys").modules,
+        "onnxruntime",
+        SimpleNamespace(InferenceSession=lambda *a, **k: session),
+    )
+    with pytest.raises(ModelUnavailableError, match="ONNX"):
+        build_opponent("neural", model_path=model, strict=True)(empty_board(), 1, [2, 4])
+    assert evaluate(["--model", str(model), "--difficulty", "neural", "--oracle"]) == 2
+    changes = []
+    casual = build_opponent("neural", model_path=model, on_fallback=changes.append)
+    for _ in range(2):
+        assert casual(empty_board(), 1, list(range(COLS))) == 3
+    assert changes == ["medium"]
+
+
+def test_real_onnx_export_parity(tmp_path):
+    pytest.importorskip("onnx")
+    ort = pytest.importorskip("onnxruntime")
+    model = make_model(seed=0, **TINY)
+    checkpoint = tmp_path / "tiny.zip"
+    model.save(str(checkpoint))
+    session = ort.InferenceSession(str(export_onnx(checkpoint)), providers=["CPUExecutionProvider"])
+    boards = np.random.default_rng(42).integers(0, 3, size=(4, ROWS, COLS)).astype(np.float32)
+    expected = build_policy_logits_module(model)(torch.from_numpy(boards)).detach().numpy()
+    (actual,) = session.run(None, {INPUT_NAME: boards})
+    np.testing.assert_allclose(actual, expected, rtol=1e-4, atol=1e-6)
+    assert onnx_agent("unused", session=session)(boards[0], 1, [1, 4]) == max(
+        [1, 4], key=lambda c: expected[0, c]
+    )
+
+
+def test_onnx_agent_loads_via_onnxruntime(monkeypatch):
 
     # Exercise the lazy onnxruntime import path with a stubbed module.
     created: list[tuple[str, list[str]]] = []
