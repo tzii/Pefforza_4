@@ -14,8 +14,9 @@ After `pip install -e .` (or a wheel install) the console scripts are on the
 
 | Command | Purpose | Key arguments | Implementation |
 |:---|:---|:---|:---|
-| `pefforza-cli` / `python play_cli.py` | Text game in the terminal | `--difficulty` (easy, medium, hard, impossible, neural), `--voice`, `--model`, `--seed` | [play_cli.py](../pefforza/cli/play_cli.py) |
-| `pefforza-gui` / `python play_gui.py` | Desktop playground: undo, hints, lessons | `--difficulty`, `--lessons`, `--no-animate`, `--model`, `--seed` | [play_gui.py](../pefforza/cli/play_gui.py) |
+| `pefforza-cli` / `python play_cli.py` | Text game in the terminal | `--difficulty` (easy, medium, hard, impossible, neural), `--position MOVES`, `--voice`, `--model`, `--seed` | [play_cli.py](../pefforza/cli/play_cli.py) |
+| `pefforza-review 4433221` | Review columns 1–7 from X onwards. The CLI and GUI show the code at game end. Only a proven change of outcome counts as a mistake. | `--seconds` per turn (default 0.1, up to 10). Timeouts are marked unresolved. | [review.py](../pefforza/cli/review.py) |
+| `pefforza-gui` / `python play_gui.py` | Play with undo, hints or lessons. Use `--position 44` to retry move 3 as X. | `--difficulty`, either `--lessons` or `--position MOVES`, `--no-animate`, `--model`, `--seed` | [play_gui.py](../pefforza/cli/play_gui.py) |
 | `pefforza-physical` / `python play_physical.py` | AR assistant for a physical board | `--difficulty`, `--ai-color` (red, yellow), `--camera`, `--watch`, `--stable-frames`, `--voice`/`--no-voice`, `--auto-relocalize`/`--no-auto-relocalize`, `--model`, `--seed` | [play_physical.py](../pefforza/cli/play_physical.py) |
 | `python main.py` | Continuous AR assistant (= `pefforza-physical --watch --voice --ai-color yellow`) | any `pefforza-physical` argument, e.g. `--no-voice` | [main.py](../main.py) |
 | `python -m pefforza.vision.diagnose` | Live vision diagnostics | `--camera`, `--flip` | [diagnose.py](../pefforza/vision/diagnose.py) |
@@ -27,6 +28,16 @@ After `pip install -e .` (or a wheel install) the console scripts are on the
 | `python scripts/build_oracle_set.py` | Regenerate the oracle set | `--solver`, `--seed` | [script](../scripts/build_oracle_set.py) |
 | `python scripts/build_teacher_set.py` | Generate distillation data | `--solver`, `--games`, `--out` | [script](../scripts/build_teacher_set.py) |
 | `python scripts/benchmark_search.py` | Search-engine benchmarks | see `--help` | [script](../scripts/benchmark_search.py) |
+
+### Review and retry
+
+After a desktop game, press `T` to replay the earliest move where the solver
+proved that X gave up a win or draw. The desktop lists earlier unresolved X
+moves. Undo, restarting and switching modes cancel the review.
+
+`pefforza-review` checks both players and accepts partial games. Equally good
+moves count alike even if they win at different speeds. Both games accept
+`--position` with a legal sequence ending on O's move, before the game ends.
 
 ### Physical assistant controls
 

@@ -60,6 +60,7 @@ onnx = [
 
 [project.scripts]
 pefforza-cli = "pefforza.cli.play_cli:main"
+pefforza-review = "pefforza.cli.review:main"
 pefforza-gui = "pefforza.cli.play_gui:main"
 pefforza-physical = "pefforza.cli.play_physical:main"
 

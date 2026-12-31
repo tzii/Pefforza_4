@@ -14,8 +14,9 @@ sono nel `PATH`; gli script nella root funzionano da un checkout dei sorgenti.
 
 | Comando | Scopo | Argomenti principali | Implementazione |
 |:---|:---|:---|:---|
-| `pefforza-cli` / `python play_cli.py` | Partita testuale nel terminale | `--difficulty` (easy, medium, hard, impossible, neural), `--voice`, `--model`, `--seed` | [play_cli.py](../../pefforza/cli/play_cli.py) |
-| `pefforza-gui` / `python play_gui.py` | Gioco desktop: annulla, suggerimenti, lezioni | `--difficulty`, `--lessons`, `--no-animate`, `--model`, `--seed` | [play_gui.py](../../pefforza/cli/play_gui.py) |
+| `pefforza-cli` / `python play_cli.py` | Partita testuale nel terminale | `--difficulty` (easy, medium, hard, impossible, neural), `--position MOSSE`, `--voice`, `--model`, `--seed` | [play_cli.py](../../pefforza/cli/play_cli.py) |
+| `pefforza-review 4433221` | Analizza le colonne da 1 a 7 a partire da X. Il terminale e la GUI mostrano il codice a fine partita. Solo un peggioramento dimostrato del risultato conta come errore. | `--seconds` per mossa (predefinito 0,1, massimo 10). Le mosse oltre il limite restano irrisolte. | [review.py](../../pefforza/cli/review.py) |
+| `pefforza-gui` / `python play_gui.py` | Gioca con suggerimenti e lezioni o annulla una mossa. Con `--position 44` riprovi la terza mossa come X. | `--difficulty`, `--lessons` oppure `--position MOSSE`, `--no-animate`, `--model`, `--seed` | [play_gui.py](../../pefforza/cli/play_gui.py) |
 | `pefforza-physical` / `python play_physical.py` | Assistente AR per scacchiera fisica | `--difficulty`, `--ai-color` (red, yellow), `--camera`, `--watch`, `--stable-frames`, `--voice`/`--no-voice`, `--auto-relocalize`/`--no-auto-relocalize`, `--model`, `--seed` | [play_physical.py](../../pefforza/cli/play_physical.py) |
 | `python main.py` | Assistente AR continuo (= `pefforza-physical --watch --voice --ai-color yellow`) | qualsiasi argomento di `pefforza-physical`, es. `--no-voice` | [main.py](../../main.py) |
 | `python -m pefforza.vision.diagnose` | Diagnostica visiva live | `--camera`, `--flip` | [diagnose.py](../../pefforza/vision/diagnose.py) |
@@ -27,6 +28,18 @@ sono nel `PATH`; gli script nella root funzionano da un checkout dei sorgenti.
 | `python scripts/build_oracle_set.py` | Rigenera l'insieme dell'oracolo | `--solver`, `--seed` | [script](../../scripts/build_oracle_set.py) |
 | `python scripts/build_teacher_set.py` | Genera i dati di distillazione | `--solver`, `--games`, `--out` | [script](../../scripts/build_teacher_set.py) |
 | `python scripts/benchmark_search.py` | Benchmark dei motori di ricerca | vedi `--help` | [script](../../scripts/benchmark_search.py) |
+
+### Analisi e ripetizione di una mossa
+
+A fine partita nella GUI, premi `T` per riprovare la prima mossa in cui il
+solver ha dimostrato che X ha perso una vittoria o un pareggio. La GUI elenca
+le eventuali mosse precedenti di X rimaste irrisolte. Se annulli una mossa,
+ricominci la partita o cambi modalità, l'analisi si interrompe.
+
+`pefforza-review` esamina entrambi i giocatori e accetta anche partite parziali.
+Due mosse vincenti sono equivalenti anche se una porta alla vittoria più tardi.
+Sia la GUI sia il terminale accettano `--position` con una sequenza valida che
+termina dopo una mossa di O a partita ancora aperta.
 
 ### Comandi dell'assistente fisico
 

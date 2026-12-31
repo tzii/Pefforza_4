@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import pygame
 
 from pefforza.cli.lessons import LESSONS
+from pefforza.cli.review import replay_code
 from pefforza.constants import COLS, ROWS
 
 if TYPE_CHECKING:
@@ -32,6 +33,18 @@ BUTTONS = {
     "difficulty": pygame.Rect(688, 414, 296, 48),
     "lessons": pygame.Rect(688, 660, 296, 44),
 }
+
+
+def buttons_for(app: GameApp) -> dict[str, pygame.Rect]:
+    """Keep the rendered controls and pointer targets in sync."""
+    if not app.session.game_over or app.lesson_index is not None:
+        return BUTTONS
+    buttons = BUTTONS.copy()
+    buttons["undo"] = buttons["undo"].union(buttons.pop("hint"))
+    if app.turning_point:
+        buttons["retry"] = pygame.Rect(688, 478, 296, 48)
+    return buttons
+
 
 TIER_COPY = {
     "easy": ("A little warm-up", "Random moves. Room to experiment."),
@@ -125,7 +138,11 @@ class GameView:
         self.text(screen, "A SMALL GAME. A CURIOUS MIND.", (714, 40), 12, MUTED)
         pygame.draw.line(screen, EDGE, (40, 88), (1000, 88))
         self.text(screen, "Tiny tactics." if lesson else "Four in a row.", (48, 112), 42)
-        self.text(screen, lesson.title if lesson else "One more round?", (50, 167), 18, MUTED)
+        if app.unresolved:
+            turns = " ".join(map(str, app.unresolved))
+            self.text(screen, f"Unresolved X moves   {turns}", (50, 167), 14, YELLOW)
+        else:
+            self.text(screen, lesson.title if lesson else "One more round?", (50, 167), 18, MUTED)
         self.text(screen, "THE PLAYGROUND", (688, 126), 12, MINT)
         counter = (
             f"Lesson {app.lesson_index + 1:02d} / {len(LESSONS):02d}"
@@ -196,16 +213,18 @@ class GameView:
                 else "Your challenge"
             )
         self.text(screen, turn, (690, 234), 22, MINT)
-        status = app.notice or game.status
+        status = app.review_status or app.notice or game.status
         self.wrapped(screen, status, 690, 273, 292)
         self.text(screen, "X  YOU", (690, 343), 12, RED)
         self.text(screen, "O  AI", (875, 343), 12, YELLOW)
 
         self.text(screen, "KEEP EXPLORING" if lesson else "YOUR OPPONENT", (688, 393), 12, MUTED)
-        for name, rect in BUTTONS.items():
-            fill = MINT if name == "restart" else PANEL
+        buttons = buttons_for(app)
+        primary = "retry" if "retry" in buttons else "restart"
+        for name, rect in buttons.items():
+            fill = MINT if name == primary else PANEL
             pygame.draw.rect(screen, fill, rect, border_radius=12)
-            if name != "restart":
+            if name != primary:
                 pygame.draw.rect(screen, EDGE, rect, 1, border_radius=12)
         self.text(screen, "Next lesson" if lesson else app.opponent_label, (704, 427), 14)
         self.text(screen, "N / next" if lesson else "D / new round", (874, 430), 12, MUTED)
@@ -214,17 +233,32 @@ class GameView:
             copy = "Requested opponent unavailable. The active fallback is shown above."
         if lesson:
             copy = "One move, one idea. Retry freely; hints explain the answer."
-        self.wrapped(screen, copy, 688, 477, 296)
+        if "retry" in buttons:
+            self.text(screen, "Try this turn again", (706, 491), 16, BG)
+            self.text(screen, "T", (958, 494), 12, BG)
+        else:
+            self.wrapped(screen, copy, 688, 477, 296)
         replay = "Try again" if lesson else "Play again" if game.game_over else "New round"
-        self.text(screen, replay, (706, 557), 16, BG)
-        self.text(screen, "R", (958, 560), 12, BG)
-        self.text(screen, "Undo   U", (704, 617), 14)
-        self.text(screen, "Hint   H", (862, 617), 14)
+        color = BG if primary == "restart" else INK
+        self.text(screen, replay, (706, 557), 16, color)
+        self.text(screen, "R", (958, 560), 12, color)
+        if "hint" in buttons:
+            self.text(screen, "Undo   U", (704, 617), 14)
+            self.text(screen, "Hint   H", (862, 617), 14)
+        else:
+            self.text(screen, "Undo last turn", (704, 617), 14)
+            self.text(screen, "U", (958, 619), 12, MUTED)
         self.text(screen, "Free play" if lesson else "Tactical lessons", (704, 673), 14)
         self.text(screen, "L", (958, 675), 12, MUTED)
-        self.wrapped(
-            screen, "Try a thought. Take it back. Find your next good move.", 688, 718, 296
-        )
+        if game.game_over and not lesson:
+            code = replay_code(game.moves)
+            self.text(screen, "FULL REVIEW   /   pefforza-review", (688, 715), 12, MINT)
+            for i in range(0, len(code), 21):
+                self.text(screen, code[i : i + 21], (688, 735 + 19 * (i // 21)), 14)
+        else:
+            self.wrapped(
+                screen, "Try a thought. Take it back. Find your next good move.", 688, 718, 296
+            )
         pygame.draw.line(screen, EDGE, (40, 788), (1000, 788))
         self.text(screen, "CLICK A COLUMN  /  KEYS 1-7", (48, 799), 12, MUTED)
         self.text(screen, "ARROWS + ENTER TO DROP     ESC TO LEAVE", (678, 799), 12, MUTED)

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from concurrent.futures import wait
+from threading import Event
+
 import numpy as np
 import pygame
 import pytest
 
-from pefforza.cli import play_gui
+from pefforza.cli import play_gui, review
 from pefforza.cli.gui_view import (
     BOARD_X,
     BOARD_Y,
@@ -14,6 +17,7 @@ from pefforza.cli.gui_view import (
     RED,
     WIDTH,
     GameView,
+    buttons_for,
     cell_center,
     column_at,
     map_pointer,
@@ -177,6 +181,145 @@ def test_results_stay_visible_until_player_chooses_replay(app):
     assert app.session.winner == 1
     assert len(app.session.moves) == 7
     key(app, pygame.K_r)
+    assert not app.session.game_over
+
+
+def _finish_game(app, code):
+    for digit in code:
+        app.commit_drop(int(digit) - 1)
+    assert app.session.game_over
+    assert app._pending_review is not None
+    assert not wait([app._pending_review], timeout=10).not_done
+    app.tick(0)
+
+
+@pytest.mark.parametrize("click", [False, True])
+def test_retry_restores_exact_turn_and_continues_normal_play(app, capsys, click):
+    _finish_game(app, "4433221")
+    assert app.turning_point == review.TurningPoint(3, 3, 4, -1, 1)
+    assert app.session.winner == 1 and app.session.winning_cells
+    assert "Try 4 for a win" in app.review_status
+    app.tick(10)
+    assert capsys.readouterr().out.count("pefforza-review 4433221") == 1
+    app.selected_col = app.hint_col = 0
+    app.notice = "old notice"
+    if click:
+        pos = buttons_for(app)["retry"].center
+        app.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=pos, button=1), 0)
+    else:
+        key(app, pygame.K_t)
+    game = app.session
+    assert game.moves == [3, 3] and game.current_player == 1
+    assert not game.game_over and not game.winner and not game.winning_cells
+    assert game.board.sum() == 3 and game.board[-2:, 3].tolist() == [2, 1]
+    assert app.turning_point is None and not app.review_status and not app.notice
+    assert app.animation is None and app.hint_col is None and app.worker.requests == 0
+    assert "retry" not in buttons_for(app)
+    key(app, pygame.K_h)
+    assert app.hint_col is not None
+    key(app, pygame.K_4)
+    app.tick(20)
+    assert game.moves == [3, 3, 3] and app.worker.requests == 1
+    app.worker.result = 3
+    app.tick(30)
+    assert game.moves == [3, 3, 3, 3]
+    key(app, pygame.K_u)
+    assert game.moves == [3, 3]
+    key(app, pygame.K_r)
+    assert game.moves == [] and not game.board.any()
+
+
+def test_no_retry_for_optimal_game_or_unproved_moves(app, monkeypatch):
+    _finish_game(app, "4141414")
+    assert app.turning_point is None and "best possible" in app.review_status
+    assert "retry" not in buttons_for(app)
+    key(app, pygame.K_t)
+    assert app.session.game_over
+    key(app, pygame.K_r)
+    monkeypatch.setattr(play_gui, "review", lambda *a, **kw: review.Review([], [1, 3]))
+    _finish_game(app, "4433221")
+    assert app.turning_point is None and app.unresolved == [1, 3]
+    assert "No proven mistake" in app.review_status and "retry" not in buttons_for(app)
+    key(app, pygame.K_t)
+    assert app.session.game_over
+
+
+def test_retry_after_timeouts_restores_the_later_proven_decision(app, monkeypatch, capsys):
+    def timeout(*args, **kwargs):
+        raise review.PerfectSearchTimeoutError
+
+    monkeypatch.setattr(review, "default_book", lambda: None)
+    monkeypatch.setattr(review.PerfectSolver, "analyze", timeout)
+    _finish_game(app, "12121272")
+    assert app.session.winner == 2 and app.unresolved == [1, 3, 5]
+    assert "first" not in app.review_status.lower() and app.turning_point.turn == 7
+    key(app, pygame.K_t)
+    assert app.session.moves == [0, 1] * 3 and not app.unresolved
+    key(app, pygame.K_1)
+    assert app.session.winner == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "Review this game with pefforza-review 12121272",
+        "Review this game with pefforza-review 1212121",
+    ]
+
+
+def test_review_failure_leaves_the_result_playable(app, monkeypatch):
+    def failed(*args, **kwargs):
+        raise RuntimeError("solver unavailable")
+
+    monkeypatch.setattr(play_gui, "review", failed)
+    _finish_game(app, "4433221")
+    assert "unavailable" in app.review_status and app.turning_point is None
+    key(app, pygame.K_u)
+    assert not app.session.game_over and not app.review_status
+
+
+@pytest.mark.parametrize("command", ["restart", "undo", "difficulty", "lessons", "close"])
+def test_board_change_discards_running_review_even_if_it_returns_a_result(
+    app, monkeypatch, command
+):
+    started = Event()
+
+    def delayed(code, *, for_retry, cancel):
+        assert code == "4433221" and for_retry
+        started.set()
+        assert cancel.wait(5)
+        return review.Review([review.TurningPoint(3, 3, 4, -1, 1)], [])
+
+    monkeypatch.setattr(play_gui, "review", delayed)
+    for digit in "4433221":
+        app.commit_drop(int(digit) - 1)
+    future = app._pending_review
+    assert started.wait(5)
+    app.tick(0)
+    key(app, pygame.K_t)
+    assert app.session.game_over and "Checking" in app.review_status
+    if command == "close":
+        app.close()
+    else:
+        app.command(command)
+    assert future.result(timeout=5).human_mistake
+    app.tick(1)
+    assert app._pending_review is None and not app.review_status and not app.turning_point
+    assert "retry" not in buttons_for(app)
+
+
+def test_draw_code_wraps_and_retry_can_return_to_move_one(app, capsys, monkeypatch):
+    code = "722627127512754175665425161517446446333333"
+    _finish_game(app, code)
+    assert not app.session.winner and app.turning_point.turn == 1
+    assert f"pefforza-review {code}" in capsys.readouterr().out
+    pygame.font.init()
+    try:
+        view = GameView()
+        lines = []
+        monkeypatch.setattr(view, "text", lambda screen, text, *args: lines.append(text))
+        view.draw(pygame.Surface((WIDTH, HEIGHT)), app, 0)
+        assert code[:21] in lines and code[21:] in lines and "Try this turn again" in lines
+    finally:
+        pygame.font.quit()
+    key(app, pygame.K_t)
+    assert app.session.moves == [] and app.session.current_player == 1
     assert not app.session.game_over
 
 

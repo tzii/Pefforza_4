@@ -64,6 +64,25 @@ def test_cli_eof_is_a_clean_interrupt(monkeypatch):
     assert play_cli.main(["--difficulty", "easy", "--seed", "0"]) == 130
 
 
+def test_cli_retry_restores_history_and_records_only_accepted_moves(monkeypatch, capsys):
+    from pefforza.cli import play_cli
+
+    _scripted_input(monkeypatch, ["0", "bad", "1"])
+    assert play_cli.main(["--position", "443322"]) == 0
+    out = capsys.readouterr().out
+    assert "AI is thinking" not in out
+    assert "Human wins." in out
+    assert out.count("pefforza-review 4433221") == 1
+
+
+def test_cli_rejects_an_ai_turn_before_starting_the_game(capsys):
+    from pefforza.cli import play_cli
+
+    with pytest.raises(SystemExit) as exc:
+        play_cli.main(["--position", "4"])
+    assert exc.value.code == 2 and "so X can play" in capsys.readouterr().err
+
+
 def test_print_board_renders_tokens(capsys):
     from pefforza.cli.play_cli import print_board
 
@@ -139,6 +158,35 @@ def test_gui_quit_event_exits(headless_gui, monkeypatch):
     assert play_gui.main(["--difficulty", "easy", "--lessons"]) == 0
     assert apps[0].lesson_index == 0
     assert not apps[0].session.game_over
+
+
+def test_gui_replays_review_position_and_accepts_a_different_move(headless_gui, monkeypatch):
+    pygame, apps = headless_gui
+    from pefforza.cli import play_gui
+
+    def choose_winning_column():
+        game = apps[0].session
+        if game.game_over:
+            return [pygame.event.Event(pygame.QUIT)]
+        assert game.moves == [3, 3, 2, 2, 1, 1] and game.current_player == 1
+        return [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1)]
+
+    monkeypatch.setattr(pygame.event, "get", choose_winning_column)
+    assert play_gui.main(["--position", "443322", "--no-animate"]) == 0
+    assert apps[0].session.winner == 1
+    assert apps[0].session.undo()
+    assert apps[0].session.moves == [3, 3, 2, 2, 1, 1]
+
+
+@pytest.mark.parametrize(
+    "code", ["4", "447x", "12121272", "11111112", "722627127512754175665425161517446446333333"]
+)
+def test_gui_rejects_bad_practice_positions_before_opening_a_window(headless_gui, code):
+    from pefforza.cli import play_gui
+
+    with pytest.raises(SystemExit) as exc:
+        play_gui.main(["--position", code])
+    assert exc.value.code == 2 and not headless_gui[1]
 
 
 def test_gui_reports_an_ignored_threat(headless_gui, monkeypatch):

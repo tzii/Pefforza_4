@@ -239,6 +239,7 @@ jobs:
         run: |
           venv="$GITHUB_WORKSPACE/.venv-dist-test/bin"
           "$venv/pefforza-cli" --help
+          "$venv/pefforza-review" 4433221
           "$venv/pefforza-gui" --help
           "$venv/pefforza-physical" --help
           "$venv/python" -c "import pefforza, pathlib; assert 'site-packages' in pathlib.Path(pefforza.__file__).parts, pefforza.__file__"

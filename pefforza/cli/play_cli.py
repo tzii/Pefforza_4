@@ -25,6 +25,7 @@ from pefforza.agent.difficulty import (
     build_opponent,
     describe_difficulties,
 )
+from pefforza.cli.review import practice_moves, replay_code
 from pefforza.constants import COLS, DEFAULT_MODEL_PATH
 from pefforza.envs.connect4_env import Connect4Env
 from pefforza.rules import available_columns
@@ -87,6 +88,9 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     p.add_argument("--voice", action="store_true", help="Enable text-to-speech commentary.")
     p.add_argument("--seed", type=int, default=None)
+    p.add_argument(
+        "--position", type=practice_moves, metavar="MOVES", help="Replay columns 1-7 to X's turn."
+    )
     return p.parse_args(argv)
 
 
@@ -110,6 +114,9 @@ def main(argv: list[str] | None = None) -> int:
     terminated = False
     truncated = False
     last_mover: str | None = None
+    moves: list[int] = args.position or []
+    for col in moves:
+        obs, _, _, _, _ = env.step(col)
     last_reward = 0.0
     info: dict = {}
 
@@ -138,6 +145,8 @@ def main(argv: list[str] | None = None) -> int:
                 if voice is not None:
                     voice.play_move_commentary(action, confidence=0.8)
                 obs, last_reward, terminated, truncated, info = env.step(action)
+            if "error" not in info:
+                moves.append(action)
             print_board(obs)
 
         # Report the result while the voice worker is still alive: the finally
@@ -157,6 +166,8 @@ def main(argv: list[str] | None = None) -> int:
             print("\nIt's a draw.\n")
             if voice is not None:
                 voice.speak("It is a draw.")
+        if moves:
+            print(f"Review this game with pefforza-review {replay_code(moves)}")
     except (KeyboardInterrupt, EOFError):
         print("\nGame interrupted.")
         return 130
