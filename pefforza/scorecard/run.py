@@ -311,8 +311,8 @@ def _graded_metrics(
     logger.info("%-26s %4d positions in %.1fs", prefix, graded.n, time.perf_counter() - start)
     sources = graded.sources()
     fallbacks = sources.get("fallback", 0)
-    # Without a budget fallback every move is reproducible bit for bit;
-    # with one, the result depends on how fast the CPU is.
+    # The proof fixes game value even if the clock cuts short distance refinement.
+    unfinished_refinements = sum(m.refinement_timed_out for m in graded.moves)
     deterministic = fallbacks == 0
     critical = [m for m in graded.moves if m.critical]
     metrics: dict[str, dict[str, object]] = {
@@ -323,7 +323,9 @@ def _graded_metrics(
             sum(m.preserving for m in critical), len(critical), deterministic=deterministic
         ),
         f"{prefix}.exactly_optimal": rate(
-            sum(m.optimal for m in graded.moves), graded.n, deterministic=deterministic
+            sum(m.optimal for m in graded.moves),
+            graded.n,
+            deterministic=deterministic and not unfinished_refinements,
         ),
         f"{prefix}.misses": {"kind": "info", "value": graded.misses()},
     }
@@ -336,6 +338,12 @@ def _graded_metrics(
             "n": graded.n,
         }
     if tier == "impossible":
+        metrics[f"{prefix}.unfinished_refinements"] = {
+            "kind": "count",
+            "value": unfinished_refinements,
+            "better": "lower",
+            "deterministic": False,
+        }
         metrics[f"{prefix}.unfinished_proofs"] = {
             "kind": "count",
             "value": fallbacks,
@@ -391,6 +399,7 @@ def _tromp_move_metrics(
         for name in (
             "value_preserving_critical",
             "exactly_optimal",
+            "unfinished_refinements",
             "latency_p50",
             "latency_p95",
             "latency_p99",

@@ -112,10 +112,18 @@ def onnx_agent(model_path: Path | str, *, session: Any | None = None) -> Agent:
     def select(board: Board, my_id: int, valid: list[int]) -> int:
         obs = board if my_id == 1 else swap_perspective(board)
         batch = np.ascontiguousarray(obs, dtype=np.float32)[None, :, :]
-        logits = np.asarray(session.run(None, {input_name: batch})[0])[0]
-        if len(logits) < COLS:
-            return valid[0]
-        return max(valid, key=lambda c: float(logits[c]))
+        from pefforza.agent.difficulty import ModelUnavailableError
+
+        try:
+            (output,) = session.run(None, {input_name: batch})
+            logits = np.asarray(output)
+        except Exception as exc:
+            raise ModelUnavailableError(f"ONNX inference failed: {exc}") from exc
+        if logits.shape != (1, COLS) or logits.dtype.kind != "f" or not np.isfinite(logits).all():
+            raise ModelUnavailableError(
+                f"ONNX policy must return (1, {COLS}) finite floating-point logits"
+            )
+        return max(valid, key=lambda c: float(logits[0, c]))
 
     return select
 

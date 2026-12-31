@@ -374,8 +374,18 @@ def _build_agent(args: argparse.Namespace) -> tuple[Agent, str] | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from pefforza.agent.difficulty import ModelUnavailableError
+
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     args = _parse_args(argv)
+    try:
+        return _run(args)
+    except ModelUnavailableError as exc:
+        logger.error("Cannot evaluate model: %s", exc)
+        return 2
+
+
+def _run(args: argparse.Namespace) -> int:
 
     built = _build_agent(args)
     if built is None:

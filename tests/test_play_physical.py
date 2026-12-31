@@ -390,6 +390,49 @@ def test_main_watch_mode_debounces_and_announces(monkeypatch, capsys):
     assert np.array_equal(_FakeDetector.adapted[0], _grid((3, 1)))
 
 
+@pytest.mark.parametrize("busy", [False, True])
+def test_watch_rejected_occlusion_keeps_existing_advice(monkeypatch, capsys, busy):
+    accepted = _grid((3, 1))
+    readings = [accepted] * 3 + [_grid((0, 2))] * 3 + [accepted] * 3
+    requests = []
+    request = _InlineWorker.request
+
+    def record(worker, board, player):
+        requests.append(board.copy())
+        request(worker, board, player)
+
+    monkeypatch.setattr(_InlineWorker, "request", record)
+    if busy:
+        poll = _InlineWorker.poll
+        monkeypatch.setattr(
+            _InlineWorker, "poll", lambda worker: None if _FakeDetector.readings else poll(worker)
+        )
+    assert (
+        _run_main(
+            monkeypatch,
+            [
+                "--watch",
+                "--voice",
+                "--stable-frames",
+                "3",
+                "--difficulty",
+                "medium",
+                "--ai-color",
+                "yellow",
+            ],
+            readings=readings,
+            keys=[],
+            frames=len(readings),
+        )
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert "Board rejected" in out
+    assert len(requests) == out.count("recommends physical column") == 1
+    assert len(_FakeDetector.adapted) == 2
+    assert all(np.array_equal(board, accepted) for board in _FakeDetector.adapted)
+
+
 def test_main_reports_game_over(monkeypatch, capsys):
     red_wins = _grid((0, 1), (0, 2), (1, 1), (1, 2), (2, 1), (2, 2), (3, 1))
     rc = _run_main(

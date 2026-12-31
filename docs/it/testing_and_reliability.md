@@ -126,11 +126,16 @@ inglese).
    letture che violano gravità, ordine dei turni, coerenza dell'esito o
    storia, quindi una mano sulla scacchiera non diventa mai una posizione;
    `--watch` richiede inoltre che la lettura resti stabile per più frame.
+   Se dopo un'occlusione ricompare la stessa posizione, la fotocamera può
+   ricalibrare i colori senza avviare un'altra ricerca o ripetere l'annuncio.
 4. **Adattamento auto-verificato**: le nuove soglie di colore vengono
    adottate solo se riproducono esattamente la lettura validata.
 5. **Sanificazione delle mosse dell'IA**: un agente che restituisce una
    colonna illegale viene corretto con una legale; il livello neurale
-   esclude già le colonne piene dalla propria policy.
+   esclude già le colonne piene dalla propria policy. La valutazione ONNX
+   richiede una singola riga di sette punteggi finiti in virgola mobile.
+   Un risultato non valido interrompe la valutazione. Durante una partita
+   l'interfaccia segnala il passaggio all'euristica di livello medio.
 6. **Ripieghi**: un checkpoint `neural` mancante o illeggibile (o
    `stable-baselines3` assente) ripiega sull'euristica; un opening book
    mancante o corrotto registra un warning e il solver esatto gioca

@@ -8,6 +8,11 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+### Fixed
+- Scoring now distinguishes a completed proof from a timed-out search for the fastest win or slowest loss.
+- Strict ONNX evaluation rejects malformed or non-finite logits. Casual play announces a switch to the heuristic.
+- Camera watch mode keeps the current recommendation after an occlusion while adapting to the new lighting.
+
 ## [0.7.0] - 2026-12-28
 
 Measured strength of this release, from `benchmarks/scorecard.json`

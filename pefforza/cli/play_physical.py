@@ -401,8 +401,15 @@ def main(argv: list[str] | None = None) -> int:
             if args.watch:
                 grid, warped = detector.process_frame(frame)
                 settled = stable.update(grid)
+                # A rejected occlusion may have replaced the filter's last emission.
+                # Keep the existing worker, arrow and announcement on recovery.
                 if settled is not None:
-                    analyze(settled, warped)
+                    accepted = assistant.validator.last_accepted
+                    if accepted is None or not np.array_equal(settled, accepted):
+                        analyze(settled, warped)
+                    elif warped is not None:
+                        # The same position can return under different lighting.
+                        detector.adapt_colors(warped, settled)
             elif key == ord(" "):
                 if args.auto_relocalize and detector.relocalize(frame):
                     logger.info("Board moved; recalibrated automatically.")
