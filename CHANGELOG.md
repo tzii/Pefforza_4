@@ -8,6 +8,8 @@ pushing a tag publishes a GitHub release with the sdist and prebuilt wheels
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-02
+
 ### Added
 - After a desktop game, retry a move that cost you a win or draw with `T`.
   Both games show a replay code for `pefforza-review` and accept `--position`
